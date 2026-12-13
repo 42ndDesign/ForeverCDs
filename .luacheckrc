@@ -47,3 +47,6 @@ files["tests/"] = {
   globals = { "C_ClassTalents", "GetSpellBaseCooldown" }, -- swapped per test
   self = false, -- fake frame methods ignore self
 }
+
+-- addon-ci's smoke test hands its fake client to this file as AddonCI.
+files["tests/smoke_setup.lua"] = { globals = { "AddonCI" } }
