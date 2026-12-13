@@ -395,7 +395,7 @@ local function runProbe(unit, self)
     for _, key in ipairs(ns.Spells.ORDER) do
       local p = ns.Spells.presets[key]
       if p and p.talent then
-        local id = p.ids[#p.ids]
+        local _id = p.ids[#p.ids]
         local parts = {}
         for _, fn in ipairs({ "IsPlayerSpell", "IsSpellKnown" }) do
           if _G[fn] then
@@ -568,7 +568,7 @@ local function onSlash(msg)
   elseif cmd == "reset" then cmdReset()
   elseif cmd == "sync" and rest:lower() == "status" then cmdSyncStatus()
   elseif cmd == "sync" then
-    local ok, err = setFromText(findOpt("sync"), rest)
+    local ok = setFromText(findOpt("sync"), rest)
     if not ok then return ns.Print("Usage: /fcds sync on | off") end
     ns.Print("Sync " .. fmt(ns.db.sync) .. ".")
   elseif cmd == "debug" then

@@ -52,7 +52,7 @@ function T.GroupUnits()
   return units
 end
 
-local function readMember(unit, guid, old)
+local function readMember(unit, _guid, old)
   local m = old or {}
   m.unit = unit
   local name, realm = ns.safe(UnitName, unit)
@@ -280,7 +280,7 @@ function T.PollSelf()
   local _, myClass = ns.safe(UnitClass, "player")
   myClass = ns.plain(myClass, "string") or (m and m.class)
   local now = ns.Now()
-  for key, spell in pairs(spells()) do
+  for _, spell in pairs(spells()) do
     if type(spell) == "table" and spell.class == myClass then
       for _, id in ipairs(spell.ids or {}) do
         local known = ns.safe(IsPlayerSpell, id)

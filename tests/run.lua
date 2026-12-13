@@ -59,7 +59,7 @@ local restricted = 0
 C_RestrictedActions = { GetAddOnRestrictionState = function() return restricted end }
 C_DamageMeter = {
   GetAvailableCombatSessions = function() return meter.sessions end,
-  GetCombatSessionSourceFromID = function(sid, mt, guid)
+  GetCombatSessionSourceFromID = function(_sid, mt, guid)
     if meter.secret then return SECRET end
     local list = {}
     for _, e in ipairs((meter.spells[mt] or {})[guid] or {}) do list[#list + 1] = { spellID = e[1], totalAmount = e[2] } end
@@ -433,7 +433,7 @@ end)
 test("spell icon from C_Spell.GetSpellTexture's two return values", function()
   freshDB()
   local saved = C_Spell.GetSpellTexture
-  C_Spell.GetSpellTexture = function(id) return 136048, 136048 end   -- iconID, originalIconID
+  C_Spell.GetSpellTexture = function(_id) return 136048, 136048 end   -- iconID, originalIconID
   eq(Spells.IconOf(ns.db.spells.innervate), 136048)
   C_Spell.GetSpellTexture = saved
   Spells.ClearCache()
@@ -465,14 +465,14 @@ local inspectTalents, inspected = {}, nil
 local notified = {}
 Constants = { TraitConsts = { INSPECT_TRAIT_CONFIG_ID = -1 } }
 C_Traits = {
-  GetConfigInfo = function(cid) return { treeIDs = { 1 } } end,
+  GetConfigInfo = function(_cid) return { treeIDs = { 1 } } end,
   GetTreeNodes = function() local t = {}; for i = 1, #(inspectTalents[inspected] or {}) do t[i] = i end; t[#t + 1] = 99; return t end,
-  GetNodeInfo = function(cid, node)
+  GetNodeInfo = function(_cid, node)
     local x = (inspectTalents[inspected] or {})[node]
     if not x then return { ranksPurchased = 0 } end
     return { ranksPurchased = x[3] or 1, activeEntry = { entryID = node } }
   end,
-  GetEntryInfo = function(cid, entry) return { definitionID = entry } end,
+  GetEntryInfo = function(_cid, entry) return { definitionID = entry } end,
   GetDefinitionInfo = function(def) local x = inspectTalents[inspected][def]; return { spellID = x[1], overrideName = x[2] } end,
 }
 function NotifyInspect(u) notified[#notified + 1] = u end

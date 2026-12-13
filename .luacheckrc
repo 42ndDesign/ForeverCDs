@@ -31,11 +31,19 @@ read_globals = {
   "PlaySound", "RAID_CLASS_COLORS", "Settings", "SOUNDKIT", "STANDARD_TEXT_FONT",
   "UIParent", "UnitAffectingCombat", "UnitClass", "UnitGUID", "UnitIsConnected",
   "UnitIsDeadOrGhost", "UnitIsPlayer", "UnitIsUnit", "UnitLevel", "UnitName",
-  "issecretvalue",
+  "date", "issecretvalue",
+  -- Util.lua falls back to table.unpack (Lua 5.2+) when unpack is missing.
+  table = { fields = { "unpack" } },
 }
+
+-- Inner locals that reuse an outer name (secret, S, get, list). Renaming them
+-- would touch working code for no behavior change, so allow the shadowing here.
+files["Config.lua"] = { ignore = { "421", "431" } }
+files["Options.lua"] = { ignore = { "431" } }
 
 -- The test harness fakes the client, so it sets those globals.
 files["tests/"] = {
   allow_defined_top = true,
+  globals = { "C_ClassTalents", "GetSpellBaseCooldown" }, -- swapped per test
   self = false, -- fake frame methods ignore self
 }
