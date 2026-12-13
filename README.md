@@ -75,6 +75,10 @@ Anchors work the same for any unit frame. ForeverCDs finds each member's frame b
 lua tests/run.lua    # Lua 5.1; offline tests for Spells, Tracker, Talents and Sync
 ```
 
+Every push runs the shared checks from [42ndDesign/addon-ci](https://github.com/42ndDesign/addon-ci) (luacheck and
+a smoke test against a fake client, once per class), then `tests/run.lua` and a check that both TOCs match. A release
+tag only packages and uploads if these pass. New WoW API calls need adding to `.luacheckrc`.
+
 See `docs/TESTING.md` for in-game checks and `docs/PUBLISHING.md` for releases.
 
 ## License

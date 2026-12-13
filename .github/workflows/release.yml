@@ -16,23 +16,17 @@ permissions:
   contents: write
 
 jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+
   release:
+    needs: check
     runs-on: ubuntu-latest
     steps:
       - name: Check out (full history for the changelog)
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-
-      - uses: leafo/gh-actions-lua@35bcb06abec04ec87df82e08caa84d545348536e # v10
-        with:
-          luaVersion: "5.1.5"
-
-      - name: Tests must pass before release
-        run: |
-          for f in *.lua tests/*.lua; do luac -p "$f" || exit 1; done
-          lua tests/run.lua
-          diff ForeverCDs.toc ForeverCDs_Camelot.toc
 
       # Secrets are given to this step only. -d skips every upload on manual runs.
       - name: Package and upload
