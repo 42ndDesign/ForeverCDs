@@ -395,7 +395,6 @@ local function runProbe(unit, self)
     for _, key in ipairs(ns.Spells.ORDER) do
       local p = ns.Spells.presets[key]
       if p and p.talent then
-        local _id = p.ids[#p.ids]
         local parts = {}
         for _, fn in ipairs({ "IsPlayerSpell", "IsSpellKnown" }) do
           if _G[fn] then
