@@ -205,6 +205,86 @@ function Spells.Sorted(spells)
   return list
 end
 
+-- Class order of the options rail and of window sections.
+Spells.CLASS_ORDER = { "DRUID", "PALADIN", "PRIEST", "SHAMAN", "WARLOCK", "MAGE", "HUNTER", "ROGUE", "WARRIOR" }
+
+local PRESET_RANK = {}
+for i, key in ipairs(Spells.ORDER) do PRESET_RANK[key] = i end
+
+local function byDefault(a, b)
+  local ra, rb = PRESET_RANK[a.key] or 1000, PRESET_RANK[b.key] or 1000
+  if ra ~= rb then return ra < rb end
+  local an, bn = a.name or a.key, b.name or b.key
+  if an ~= bn then return an < bn end
+  return a.key < b.key
+end
+
+-- Shown: on in this setup (default: the current group type's).
+function Spells.IsShown(spell, setup)
+  setup = setup or ns.Ctx()
+  return type(setup) == "table" and type(setup.spells) == "table" and setup.spells[spell.key] == true
+end
+
+-- Tracked: on in either setup of the active profile.
+function Spells.IsTracked(spell)
+  if not ns.db or type(ns.db.profiles) ~= "table" then return false end
+  local p = ns.Profile()
+  return (p.party.spells[spell.key] or p.raid.spells[spell.key]) == true
+end
+
+-- Every catalog spell of one class, in this setup's priority order.
+function Spells.ForClass(spells, setup, class)
+  local list, seen = {}, {}
+  local order = type(setup.order) == "table" and setup.order[class] or nil
+  for _, key in ipairs(order or {}) do
+    local s = spells[key]
+    if type(s) == "table" and s.class == class and not seen[key] then
+      list[#list + 1] = s; seen[key] = true
+    end
+  end
+  local rest = {}
+  for key, s in pairs(spells) do
+    if type(s) == "table" and s.class == class and not seen[key] then rest[#rest + 1] = s end
+  end
+  table.sort(rest, byDefault)
+  for _, s in ipairs(rest) do list[#list + 1] = s end
+  return list
+end
+
+-- Shown spells of a setup: classes in rail order, each in its priority order.
+function Spells.Ordered(spells, setup)
+  local classes, seen = {}, {}
+  for _, c in ipairs(Spells.CLASS_ORDER) do classes[#classes + 1] = c; seen[c] = true end
+  local extra = {}
+  for _, s in pairs(spells) do
+    if type(s) == "table" and s.class and not seen[s.class] then extra[#extra + 1] = s.class; seen[s.class] = true end
+  end
+  table.sort(extra)
+  for _, c in ipairs(extra) do classes[#classes + 1] = c end
+  local out = {}
+  for _, c in ipairs(classes) do
+    for _, s in ipairs(Spells.ForClass(spells, setup, c)) do
+      if Spells.IsShown(s, setup) then out[#out + 1] = s end
+    end
+  end
+  return out
+end
+
+-- Move a spell up (delta -1) or down (+1) within its class. Saves the full order.
+function Spells.Move(spells, setup, class, key, delta)
+  local list = Spells.ForClass(spells, setup, class)
+  local i
+  for n, s in ipairs(list) do if s.key == key then i = n end end
+  local j = i and i + delta
+  if not j or j < 1 or j > #list then return false end
+  list[i], list[j] = list[j], list[i]
+  local keys = {}
+  for n, s in ipairs(list) do keys[n] = s.key end
+  if type(setup.order) ~= "table" then setup.order = {} end
+  setup.order[class] = keys
+  return true
+end
+
 -- Cooldown length in seconds: user override, else client base cooldown, else preset, else 0.
 local warned = {}
 function Spells.Cooldown(spell)

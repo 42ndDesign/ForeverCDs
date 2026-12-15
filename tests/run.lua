@@ -1087,5 +1087,52 @@ test("profiles: changes call onChange", function()
   eq(n, 5)
 end)
 
+local function keysOf(list)
+  local out = {}
+  for i, s in ipairs(list) do out[i] = s.key end
+  return table.concat(out, ",")
+end
+
+test("shown vs tracked", function()
+  profileDB()
+  local p, reb = ns.Profile(), ns.db.spells.rebirth
+  p.raid.spells.rebirth = true
+  eq(Spells.IsTracked(reb), true)
+  eq(Spells.IsShown(reb, p.raid), true)
+  eq(Spells.IsShown(reb, p.party), false)
+  raid = false; eq(Spells.IsShown(reb), false)
+  raid = true; eq(Spells.IsShown(reb), true)
+  raid = false
+  eq(Spells.IsTracked(ns.db.spells.tranquility), false)
+end)
+
+test("order: classes in rail order, presets in default order", function()
+  local db = profileDB()
+  local s = ns.Profile().party
+  for _, k in ipairs({ "rebirth", "layonhands", "fearward", "blessingofprotection" }) do s.spells[k] = true end
+  db.spells.zzcustom = { key = "zzcustom", name = "Aaa Custom", class = "PALADIN", ids = { 1 }, cd = 10 }
+  s.spells.zzcustom = true
+  eq(keysOf(Spells.Ordered(db.spells, s)), "innervate,rebirth,blessingofprotection,layonhands,zzcustom,fearward")
+end)
+
+test("order: Move reorders within a class", function()
+  local db = profileDB()
+  local s = ns.Profile().party
+  eq(Spells.Move(db.spells, s, "PALADIN", "layonhands", -1), true)
+  eq(keysOf(Spells.ForClass(db.spells, s, "PALADIN")), "layonhands,blessingofprotection,divineintervention")
+  eq(table.concat(s.order.PALADIN, ","), "layonhands,blessingofprotection,divineintervention")
+  eq(Spells.Move(db.spells, s, "PALADIN", "layonhands", -1), false, "already first")
+  eq(Spells.Move(db.spells, s, "PALADIN", "divineintervention", 1), false, "already last")
+  eq(Spells.Move(db.spells, s, "PALADIN", "innervate", 1), false, "other class")
+  eq(ns.Profile().raid.order.PALADIN, nil, "raid order untouched")
+end)
+
+test("order: unlisted spells go last, removed keys are skipped", function()
+  local db = profileDB()
+  local s = ns.Profile().party
+  s.order.DRUID = { "gone", "rebirth", "innervate", "layonhands" }
+  db.spells.aacustom = { key = "aacustom", name = "Aaa", class = "DRUID", ids = { 2 }, cd = 5 }
+  eq(keysOf(Spells.ForClass(db.spells, s, "DRUID")), "rebirth,innervate,tranquility,aacustom")
+end)
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then os.exit(1) end
