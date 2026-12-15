@@ -65,15 +65,15 @@ ns.options = {
   { name = "raid",       scope = "ctx", ctx = "raid", path = { "show" },  kind = "bool", label = "Show in a raid", apply = applyFrames },
   { name = "self",       scope = "ctx", path = { "self" },              kind = "bool",   label = "Include yourself", apply = applyFrames },
   { name = "partymode",  scope = "ctx", ctx = "party", path = { "mode" }, kind = "choice", choices = { "window", "frames" }, label = "Party display (raids always use the window)", apply = applyFrames },
-  { name = "point",      scope = "ctx", path = { "frames", "point" },   kind = "choice", choices = POINT_LIST, label = "Strip anchor point", apply = applyFrames },
-  { name = "relpoint",   scope = "ctx", path = { "frames", "relativePoint" }, kind = "choice", choices = POINT_LIST, label = "Unit frame point", apply = applyFrames },
-  { name = "x",          scope = "ctx", path = { "frames", "x" },       kind = "number", min = -200, max = 200, step = 1, label = "X offset (px)", apply = applyFrames },
-  { name = "y",          scope = "ctx", path = { "frames", "y" },       kind = "number", min = -200, max = 200, step = 1, label = "Y offset (px)", apply = applyFrames },
-  { name = "size",       scope = "ctx", path = { "frames", "size" },    kind = "number", min = 12, max = 48, step = 1, label = "Icon size (px)", apply = applyFrames },
-  { name = "spacing",    scope = "ctx", path = { "frames", "spacing" }, kind = "number", min = 0, max = 16, step = 1, label = "Icon spacing (px)", apply = applyFrames },
-  { name = "stripgrow",  scope = "ctx", path = { "frames", "grow" },    kind = "choice", choices = { "right", "left", "up", "down" }, label = "Icons grow", apply = applyFrames },
-  { name = "timertext",  scope = "ctx", path = { "frames", "timerText" }, kind = "bool", label = "Timer text on icons", apply = applyFrames },
-  { name = "selfstrip",  scope = "ctx", path = { "frames", "self" },    kind = "bool",   label = "Strip on your own frame", apply = applyFrames },
+  { name = "point",      scope = "ctx", ctx = "party", path = { "frames", "point" },   kind = "choice", choices = POINT_LIST, label = "Strip anchor point", apply = applyFrames },
+  { name = "relpoint",   scope = "ctx", ctx = "party", path = { "frames", "relativePoint" }, kind = "choice", choices = POINT_LIST, label = "Unit frame point", apply = applyFrames },
+  { name = "x",          scope = "ctx", ctx = "party", path = { "frames", "x" },       kind = "number", min = -200, max = 200, step = 1, label = "X offset (px)", apply = applyFrames },
+  { name = "y",          scope = "ctx", ctx = "party", path = { "frames", "y" },       kind = "number", min = -200, max = 200, step = 1, label = "Y offset (px)", apply = applyFrames },
+  { name = "size",       scope = "ctx", ctx = "party", path = { "frames", "size" },    kind = "number", min = 12, max = 48, step = 1, label = "Icon size (px)", apply = applyFrames },
+  { name = "spacing",    scope = "ctx", ctx = "party", path = { "frames", "spacing" }, kind = "number", min = 0, max = 16, step = 1, label = "Icon spacing (px)", apply = applyFrames },
+  { name = "stripgrow",  scope = "ctx", ctx = "party", path = { "frames", "grow" },    kind = "choice", choices = { "right", "left", "up", "down" }, label = "Icons grow", apply = applyFrames },
+  { name = "timertext",  scope = "ctx", ctx = "party", path = { "frames", "timerText" }, kind = "bool", label = "Timer text on icons", apply = applyFrames },
+  { name = "selfstrip",  scope = "ctx", ctx = "party", path = { "frames", "self" },    kind = "bool",   label = "Strip on your own frame", apply = applyFrames },
   { name = "readyalert", scope = "profile", path = { "alerts", "ready" }, kind = "bool", label = "Alert when a cooldown is ready" },
   { name = "readysound", scope = "profile", path = { "alerts", "readySound" }, kind = "bool", label = "Play a sound with the ready alert" },
   { name = "castalert",  scope = "profile", path = { "alerts", "cast" }, kind = "bool",  label = "Print tracked casts" },
@@ -269,7 +269,7 @@ local function cmdAnchor(rest)
   if not p or not F.POINTS[p] or not F.POINTS[rp] then
     return ns.Print("Usage: /fcds anchor <point> <relativePoint> <x> <y>, e.g. LEFT RIGHT 4 0")
   end
-  local P = ns.Ctx().frames
+  local P = ns.Ctx("party").frames
   P.point, P.relativePoint = p, rp
   P.x = math.max(-200, math.min(200, tonumber(x)))
   P.y = math.max(-200, math.min(200, tonumber(y)))
@@ -582,7 +582,7 @@ local function onSlash(msg)
     ns.Print("Party display: " .. rest .. (rest == "frames" and " (raids still use the window)" or ""))
   elseif cmd == "anchor" then cmdAnchor(rest)
   elseif cmd == "frames" then
-    local P = ns.Ctx().frames
+    local P = ns.Ctx("party").frames
     if rest == "" then return ns.Print("Frame pattern: " .. tostring(P.framePattern or "none")) end
     P.framePattern = (rest:lower() ~= "clear") and rest or nil
     F.noticed, F.scanCache = {}, {}
