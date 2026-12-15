@@ -5,9 +5,10 @@
 - **Profiles.** Each character has its own profile, and a profile can be shared between characters. Switch, create, copy, reset or delete profiles on the new Profiles tab or with `/fcds profile`. Your current settings become the "Default" profile, and every character starts with a copy of it.
 - **Separate Party and Raid setups.** Each profile has one setup for parties and one for raids: which spells are shown, their order, and the window's position and look. Frame mode belongs to the Party setup, and the Frames tab and frame commands (`/fcds anchor`, `/fcds frames`) always edit it, even in a raid. Use a short list in raids and a detailed one in parties. A spell shown in only one of them is still tracked in both, so nothing is lost when the group changes.
 - **Spells by class, in your order.** The Spells tab now shows one class at a time. Use the arrows to put the spells that matter most first: first is the leftmost icon on party frames and the top of the window.
-- `/fcds add` adds a spell to the setup for your current group type; `/fcds remove` removes a custom spell from every setup.
+- `/fcds add` shows a spell in the setup for your current group type. `/fcds remove` turns a preset spell off in both setups of the active profile, and deletes a custom spell from the catalog and every profile.
 - `/fcds reset` resets the active profile (including which spells are shown), sharing, and talent-check and talent data. The spell catalog and other profiles are kept. The Alerts tab's reset button is gone.
 - The Party frames tab is now called Frames. In a raid it shows a notice instead of its controls.
+- While the options panel is open, the window on screen shows the setup you're editing. Switch the panel to Raid to unlock and move the raid window without being in a raid.
 
 ## v0.2.1-beta
 

@@ -41,14 +41,14 @@ Forever hides other players' spells from addons during combat, and that's when b
 
 ## Options
 
-Type `/fcds`, or go to Esc → Options → AddOns → ForeverCDs. The panel has tabs for Spells, Window, Frames, Alerts & sync, and Profiles. A Party / Raid switch picks which setup the Spells and Window tabs edit; the Frames tab always edits the Party setup. The Window and Frames tabs show a live preview as you change settings.
+Type `/fcds`, or go to Esc → Options → AddOns → ForeverCDs. The panel has tabs for Spells, Window, Frames, Alerts & sync, and Profiles. A Party / Raid switch picks which setup the Spells and Window tabs edit, and while the panel is open the window on screen shows that setup, so you can place the raid window without being in a raid. The Frames tab always edits the Party setup. The Alerts & sync tab is per profile, not per setup: its alerts apply in parties and raids alike. The Window and Frames tabs show a live preview as you change settings.
 
 | Command | Effect |
 |---|---|
 | `/fcds` | Open the options panel |
 | `/fcds test` | Preview with simulated group members and timers |
-| `/fcds add <spell> [CLASS]` | Track a spell, e.g. `/fcds add Innervate DRUID` |
-| `/fcds remove <spell>` | Stop tracking a spell |
+| `/fcds add <spell> [CLASS]` | Track a spell and show it in your current group type's setup, e.g. `/fcds add Innervate DRUID` |
+| `/fcds remove <spell>` | Turn a preset spell off in both setups of your profile, or delete a spell you added |
 | `/fcds cd <spell> <seconds>` | Set your own cooldown length (`0` goes back to the default) |
 | `/fcds party window` / `frames` | Show party cooldowns in the window or on party frames |
 | `/fcds profile [name]` | List profiles, or switch this character to one |
