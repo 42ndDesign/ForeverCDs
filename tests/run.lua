@@ -985,6 +985,53 @@ test("migration: runs once", function()
   eq(db.profiles.Default.party.spells.tranquility, true)
 end)
 
+test("migration: presets missing from a v2 DB keep their default", function()
+  local db = v2DB()
+  db.spells.innervate = nil       -- on by default, never stored
+  Pr.Migrate(db)
+  local d = db.profiles.Default
+  eq(d.party.spells.innervate, true); eq(d.raid.spells.innervate, true)
+  eq(d.party.spells.rebirth, true, "stored entries still count")
+  eq(d.party.spells.fearward, nil, "stored off stays off")
+
+  local db2 = v2DB()
+  db2.spells = nil                -- no spells table at all
+  Pr.Migrate(db2)
+  local d2 = db2.profiles.Default
+  eq(d2.party.spells.innervate, true); eq(d2.raid.spells.innervate, true)
+  eq(d2.party.spells.rebirth, nil)
+end)
+
+test("profiles: Init repairs setups and sub-tables of the wrong type", function()
+  local db = { version = 3, spells = {} }
+  Spells.FillPresets(db.spells)
+  db.profiles = {
+    Default = { party = "oops", raid = { spells = 5, order = { DRUID = "x", PALADIN = { "layonhands" } }, layout = "bad" }, alerts = "no" },
+    Other = { party = { order = "nope", frames = true }, alerts = { ready = true, players = "leaf" } },
+  }
+  Pr.Init(db, "Me - Realm")
+  local d = db.profiles.Default
+  eq(type(d.party), "table"); eq(d.party.spells.innervate, true); eq(d.party.layout.width, 180)
+  eq(type(d.raid.spells), "table"); eq(d.raid.spells.innervate, true)
+  eq(d.raid.order.DRUID, nil, "bad class order dropped"); eq(d.raid.order.PALADIN[1], "layonhands", "good one kept")
+  eq(d.raid.layout.width, 180); eq(d.raid.frames.grow, "right")
+  eq(type(d.alerts), "table"); eq(d.alerts.ready, false); eq(type(d.alerts.players), "table")
+  local o = db.profiles.Other
+  eq(type(o.party.order), "table"); eq(o.party.frames.size, 20)
+  eq(o.alerts.ready, true); eq(type(o.alerts.players), "table")
+  eq(type(o.raid), "table")
+  ns.db = db
+  Spells.Ordered(db.spells, d.raid)  -- no error on the repaired order
+end)
+
+test("profiles: the window shows the previewed setup, else the group type's", function()
+  raid = false
+  eq(Pr.ShownKind(nil), "party"); eq(Pr.ShownKind("raid"), "raid"); eq(Pr.ShownKind("bogus"), "party")
+  raid = true
+  eq(Pr.ShownKind(nil), "raid"); eq(Pr.ShownKind("party"), "party")
+  raid = false
+end)
+
 test("profiles: a new character gets a copy of Default", function()
   local db = v2DB()
   Pr.Migrate(db)
@@ -1061,6 +1108,10 @@ test("profiles: CopyFrom and CopyCtx make copies", function()
   ns.Profile().raid.spells.tranquility = nil
   eq(ns.Profile().party.spells.tranquility, true, "party untouched")
   eq(Pr.CopyCtx("party", "party"), false)
+  eq(Pr.CopyCtx("party", "showSolo"), false, "not a setup")
+  eq(Pr.CopyCtx("alerts", "raid"), false, "not a setup")
+  eq(Pr.CopyCtx(nil, "raid"), false)
+  eq(type(ns.Profile().alerts), "table", "alerts untouched")
 end)
 
 test("profiles: Reset", function()

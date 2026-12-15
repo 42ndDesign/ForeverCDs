@@ -149,8 +149,8 @@ end
 ---------------------------------------------------------------------------
 local HELP = {
   "/fcds - options panel",
-  "/fcds add <spell> [CLASS] - track a spell (e.g. /fcds add Innervate DRUID)",
-  "/fcds remove <spell> - stop tracking",
+  "/fcds add <spell> [CLASS] - track a spell and show it in the current group type's setup (e.g. /fcds add Innervate DRUID)",
+  "/fcds remove <spell> - turn a preset off in both setups of the active profile; delete a custom spell from the catalog and every profile",
   "/fcds list - tracked spells, IDs and cooldowns",
   "/fcds cd <spell> <seconds> - override a cooldown (0 clears)",
   "/fcds party window | frames - party display; raids always use the window",
@@ -158,7 +158,7 @@ local HELP = {
   "/fcds frames <pattern> | clear - custom unit-frame name pattern",
   "/fcds lock | unlock - lock or unlock the window",
   "/fcds test - simulated members and timers",
-  "/fcds reset - reset this character's profile, sync and talent results; keep the spell list and other profiles",
+  "/fcds reset - reset this character's active profile (including which spells are shown), sharing and talent results; keep the spell catalog and other profiles",
   "/fcds profile [name] - list profiles, or switch this character to one (created if new)",
   "/fcds sync on | off | status - share cooldowns with other ForeverCDs users; status lists who runs it",
   "/fcds debug - log every cast event (saved on /reload; /fcds debug clear empties it)",
@@ -292,7 +292,7 @@ local function cmdReset()
   ns.Profiles.Reset()
   if UI.frame then UI.ApplyLayout() end
   applyFrames()
-  ns.Print(("Profile %s reset. Spell list and other profiles kept."):format(ns.Profiles.name))
+  ns.Print(("Profile %s reset. Spell catalog and other profiles kept."):format(ns.Profiles.name))
 end
 
 local function cmdAlert(rest)
@@ -609,7 +609,7 @@ local function onSlash(msg)
     applyFrames()
     ns.Print("Frame pattern: " .. tostring(P.framePattern or "none"))
   elseif cmd == "lock" or cmd == "unlock" then
-    setOpt(findOpt("lock"), cmd == "lock")
+    setOpt(findOpt("lock"), cmd == "lock", UI.kind)  -- the setup the window shows
     ns.Print(cmd == "lock" and "Window locked." or "Window unlocked: drag the blue bar to move it.")
   elseif cmd == "test" then UI.SetTest(not UI.test)
   elseif cmd == "reset" then cmdReset()

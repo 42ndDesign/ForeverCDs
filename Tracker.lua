@@ -156,10 +156,11 @@ end
 
 -- Members who can cast this spell: class match, then their own report if they
 -- sent one, else level >= minLevel (when known) and, for talent spells, not
--- known to lack the talent.
-function T.Eligible(spell)
+-- known to lack the talent. kind picks the setup whose "Include yourself" applies
+-- (default: the current group type's).
+function T.Eligible(spell, kind)
   local list = {}
-  local showSelf = not ns.db or type(ns.db.profiles) ~= "table" or ns.Ctx().self ~= false
+  local showSelf = not ns.db or type(ns.db.profiles) ~= "table" or ns.Ctx(kind).self ~= false
   for guid, m in pairs(ns.roster) do
     if m.class == spell.class and (showSelf or guid ~= T.playerGUID) then
       local ok

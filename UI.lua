@@ -10,6 +10,12 @@ local PAD = 4
 
 UI.test = false
 UI.rows, UI.headers = {}, {}
+-- The setup the window shows: "party" | "raid". It follows the group type, except
+-- while the options panel is open: then UI.override is the setup being edited, so
+-- unlocking, dragging and resizing act on that setup. Tracking and alerts always
+-- use the real group type.
+UI.override = nil
+UI.kind = nil
 
 ---------------------------------------------------------------------------
 -- Context and data
@@ -20,9 +26,15 @@ function UI.Context()
   return "solo"
 end
 
--- Spells shown in the current setup: classes in rail order, each in priority order.
-function UI.SortedSpells()
-  return ns.Spells.Ordered(ns.db.spells, ns.Ctx())
+-- Spells shown in a setup (default: the one the window shows): classes in rail
+-- order, each in priority order.
+function UI.SortedSpells(kind)
+  return ns.Spells.Ordered(ns.db.spells, ns.Ctx(kind or UI.kind))
+end
+
+-- Frame mode hides members from the window; not while it previews the Raid setup.
+local function framesActive()
+  return UI.kind ~= "raid" and ns.Frames and ns.Frames.Active()
 end
 
 local TEST_NAMES = { "Leafwind", "Thornbark", "Mossheart" }
@@ -69,14 +81,14 @@ UI.SortMembers = sortMembers
 function UI.Members(spell, now)
   if UI.test then
     -- Frame-mode test previews on the unit frames; the window stays empty.
-    if ns.Frames and ns.Frames.Active() then return {} end
+    if framesActive() then return {} end
     local list = UI.TestMembers(spell)
     table.sort(list, sortMembers)
     return list
   end
   local list = {}
-  local framesOn = ns.Frames and ns.Frames.Active() and not UI.test
-  for _, guid in ipairs(T.Eligible(spell)) do
+  local framesOn = framesActive()
+  for _, guid in ipairs(T.Eligible(spell, UI.kind)) do
     if not (framesOn and ns.Frames.IsAttached(guid)) and not (framesOn and ns.Frames.Skipped(guid)) then
       local m = ns.roster[guid]
       local state, rem, rec, unavailable = T.GetState(guid, spell.key, now)
@@ -129,7 +141,7 @@ end
 -- keeps its corner in place. GetLeft/GetTop and SetPoint offsets are in the
 -- window's own scaled units, hence the multiply and divide by its scale.
 function UI.SavePosition()
-  local f, L = UI.frame, ns.Ctx().layout
+  local f, L = UI.frame, ns.Ctx(UI.kind).layout
   local left = f:GetLeft()
   if not left then return end
   local s = f:GetScale() or 1
@@ -143,7 +155,7 @@ function UI.SavePosition()
 end
 
 function UI.ApplyPosition()
-  local f, L = UI.frame, ns.Ctx().layout
+  local f, L = UI.frame, ns.Ctx(UI.kind).layout
   local s = f:GetScale() or 1
   if not L.ui then
     -- Saved by an older version in the window's own units: keep it where it is now.
@@ -167,7 +179,7 @@ end
 
 function UI.ApplyLayout()
   if not UI.frame then return end
-  local L = ns.Ctx().layout
+  local L = ns.Ctx(UI.kind).layout
   UI.frame:SetScale(math.max(0.5, math.min(2, L.scale or 1)))
   UI.frame:SetWidth(L.width or 180)
   UI.ApplyPosition()
@@ -176,7 +188,7 @@ function UI.ApplyLayout()
 end
 
 function UI.ApplyLock()
-  local f, locked = UI.frame, ns.Ctx().layout.locked
+  local f, locked = UI.frame, ns.Ctx(UI.kind).layout.locked
   if not f then return end
   if f.SetBackdropColor then
     if locked and not UI.test then
@@ -189,7 +201,7 @@ function UI.ApplyLock()
   UI.handle:SetShown(not locked)
 end
 
-local function rowHeight() return ns.Ctx().layout.rowHeight or 20 end
+local function rowHeight() return ns.Ctx(UI.kind).layout.rowHeight or 20 end
 
 local function newHeader()
   local h = CreateFrame("Frame", nil, UI.frame)
@@ -277,7 +289,7 @@ function UI.ShowTooltip(owner, e, spell)
 end
 
 local function styleRow(r, e, spell, width)
-  local L = ns.Ctx().layout
+  local L = ns.Ctx(UI.kind).layout
   local h = rowHeight()
   if r._w ~= width or r._h ~= h then
     r._w, r._h = width, h
@@ -323,8 +335,8 @@ function UI.Refresh()
   local f = UI.frame
   if not f or not ns.db then return end
   local now = ns.Now()
-  local width = ns.Ctx().layout.width or 180
-  local unlocked = not ns.Ctx().layout.locked
+  local width = ns.Ctx(UI.kind).layout.width or 180
+  local unlocked = not ns.Ctx(UI.kind).layout.locked
   local allowed = UI.ContextShown() or UI.test
   local y, nr, nh = PAD, 0, 0
   if allowed then
@@ -398,7 +410,8 @@ function UI.CheckReadyAlerts()
   local now = ns.Now()
   -- Rebuilt each pass: someone who left on cooldown and rejoins ready gets no late alert.
   local prevState, nextState = UI.prevState, {}
-  for _, spell in ipairs(UI.SortedSpells()) do
+  -- The real group type's spells, even while the panel previews the other setup.
+  for _, spell in ipairs(UI.SortedSpells(ns.Profiles.GroupKind())) do
     for _, guid in ipairs(T.Eligible(spell)) do
       local k = guid .. "\0" .. spell.key
       local state = T.GetState(guid, spell.key, now)
@@ -458,13 +471,20 @@ function UI.Start()
   end
 end
 
--- Group type changed: switch to that setup's window layout, re-pick window or frame mode.
+-- Group type or preview changed: switch to that setup's window layout and
+-- position, re-pick window or frame mode.
 function UI.UpdateMode()
-  local kind = ns.Profiles.GroupKind()
+  local kind = ns.Profiles.ShownKind(UI.override)
   if UI.kind ~= kind then
     UI.kind = kind
     UI.ApplyLayout()
   end
   if ns.Frames then ns.Frames.Update() end
   UI.Refresh()
+end
+
+-- The options panel previews a setup ("party" | "raid"), or stops (nil).
+function UI.SetOverride(kind)
+  UI.override = kind
+  UI.UpdateMode()
 end

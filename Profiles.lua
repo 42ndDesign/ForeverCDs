@@ -60,6 +60,13 @@ function P.GroupKind()
   return ns.plain(ns.safe(IsInRaid), "boolean") and "raid" or "party"
 end
 
+-- The setup the window shows: the one the options panel is editing (override),
+-- else the current group type's.
+function P.ShownKind(override)
+  if override == "party" or override == "raid" then return override end
+  return P.GroupKind()
+end
+
 -- v2 -> v3: the old account-wide settings become the "Default" profile.
 local OLD_KEYS = { "layout", "party", "show", "alerts" }
 function P.Migrate(db)
@@ -77,8 +84,13 @@ function P.Migrate(db)
       fill(prof.alerts, P.NewProfile().alerts)
     end
     local on = {}
-    for key, s in pairs(type(db.spells) == "table" and db.spells or {}) do
+    local spells = type(db.spells) == "table" and db.spells or {}
+    for key, s in pairs(spells) do
       if type(s) == "table" and s.enabled then on[key] = true end
+    end
+    -- A preset the old DB never stored keeps its default.
+    for key, p in pairs(ns.Spells.presets) do
+      if type(spells[key]) ~= "table" and p.enabled then on[key] = true end
     end
     for _, kind in ipairs(P.KINDS) do
       local set = prof[kind]
@@ -100,7 +112,29 @@ function P.Migrate(db)
   db.version = 3
 end
 
--- Make sure Default exists, fill missing fields, and pick this character's profile.
+-- Replace a setup, or a table inside a profile, that has the wrong type (a hand
+-- edit or a bad SavedVariables write) with its default. fill() then adds fields.
+local SETUP_TABLES = { "spells", "order", "layout", "frames" }
+local function repair(prof)
+  for _, kind in ipairs(P.KINDS) do
+    if type(prof[kind]) ~= "table" then prof[kind] = P.NewSetup() end
+    local set, fresh = prof[kind], nil
+    for _, k in ipairs(SETUP_TABLES) do
+      if type(set[k]) ~= "table" then
+        fresh = fresh or P.NewSetup()
+        set[k] = fresh[k]
+      end
+    end
+    for class, keys in pairs(set.order) do
+      if type(keys) ~= "table" then set.order[class] = nil end  -- default order
+    end
+  end
+  if type(prof.alerts) ~= "table" then prof.alerts = P.NewProfile().alerts end
+  if type(prof.alerts.players) ~= "table" then prof.alerts.players = {} end
+end
+
+-- Make sure Default exists, repair and fill missing fields, and pick this
+-- character's profile.
 -- charKey defaults to P.CharKey(); when unreadable, use Default without saving.
 function P.Init(db, charKey)
   if type(db.profiles) ~= "table" then db.profiles = {} end
@@ -110,7 +144,7 @@ function P.Init(db, charKey)
   end
   if db.profiles[P.DEFAULT] == nil then db.profiles[P.DEFAULT] = P.NewProfile() end
   local template = P.NewProfile()
-  for _, prof in pairs(db.profiles) do fill(prof, template) end
+  for _, prof in pairs(db.profiles) do repair(prof); fill(prof, template) end
   if charKey == nil then charKey = P.CharKey() end
   P.key = charKey
   if not charKey then P.name = P.DEFAULT; return end
@@ -174,7 +208,9 @@ function P.CopyFrom(name)
 end
 
 -- Overwrite one setup of the active profile with a copy of the other.
+local IS_KIND = { party = true, raid = true }
 function P.CopyCtx(from, to)
+  if not IS_KIND[from] or not IS_KIND[to] then return false end
   local prof = ns.Profile()
   if from == to or type(prof[from]) ~= "table" or type(prof[to]) ~= "table" then return false end
   prof[to] = copy(prof[from])

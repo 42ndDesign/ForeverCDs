@@ -275,7 +275,7 @@ end
 local function memberEntries(guid, now)
   local m = ns.roster[guid]
   local out = {}
-  for _, spell in ipairs(ns.UI.SortedSpells()) do
+  for _, spell in ipairs(ns.UI.SortedSpells("party")) do
     if m.class == spell.class and (not spell.minLevel or not m.level or m.level >= spell.minLevel)
       and T.TalentOK(guid, spell) then
       local state, rem, rec, unavailable = T.GetState(guid, spell.key, now)
@@ -391,7 +391,7 @@ end
 ---------------------------------------------------------------------------
 function F.TestEntries(i)
   local out = {}
-  for _, spell in ipairs(ns.UI.SortedSpells()) do
+  for _, spell in ipairs(ns.UI.SortedSpells("party")) do
     local list = ns.UI.TestMembers(spell)
     local e = list[((i - 1) % #list) + 1]
     out[#out + 1] = { spell = spell, entry = e }
