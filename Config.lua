@@ -48,6 +48,15 @@ end
 ---------------------------------------------------------------------------
 local function applyUI() if UI.frame then UI.ApplyLayout() end end
 local function applyFrames() F.Update(); UI.Refresh() end
+
+-- A different or edited profile: everything you see may have changed.
+local function applyProfile()
+  T.RebuildRoster()
+  if UI.frame then UI.ApplyLayout() end
+  applyFrames()
+  if ns.RefreshPanel then ns.RefreshPanel() end
+end
+ns.Profiles.onChange = applyProfile
 local POINT_LIST = { "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "CENTER", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" }
 
 -- kind: bool | number | choice
@@ -150,6 +159,7 @@ local HELP = {
   "/fcds lock | unlock - lock or unlock the window",
   "/fcds test - simulated members and timers",
   "/fcds reset - reset this character's profile, sync and talent results; keep the spell list and other profiles",
+  "/fcds profile [name] - list profiles, or switch this character to one (created if new)",
   "/fcds sync on | off | status - share cooldowns with other ForeverCDs users; status lists who runs it",
   "/fcds debug - log every cast event (saved on /reload; /fcds debug clear empties it)",
   "/fcds talents - who has Mana Tide / Power Infusion (checked by automatic inspect)",
@@ -564,6 +574,16 @@ local function cmdSyncStatus()
     .. "can only be seen out of combat."):format(have, #rows))
 end
 
+local function cmdProfile(rest)
+  local P = ns.Profiles
+  if rest == "" then
+    for _, n in ipairs(P.List()) do ns.Print((n == P.name and "* " or "  ") .. n) end
+    return ns.Print("/fcds profile <name> switches to a profile, creating it if needed.")
+  end
+  P.Use(rest)
+  ns.Print("Profile: " .. P.name)
+end
+
 local function onSlash(msg)
   msg = (msg or ""):gsub("^%s+", ""):gsub("%s+$", "")
   local cmd, rest = msg:match("^(%S*)%s*(.*)$")
@@ -618,6 +638,7 @@ local function onSlash(msg)
       local hint = o.kind == "bool" and "on|off" or o.kind == "number" and (o.min .. "-" .. o.max) or table.concat(o.choices, "|")
       ns.Print(("%s = %s  (%s) - %s"):format(o.name, fmt(getOpt(o)), hint, o.label))
     end
+  elseif cmd == "profile" then cmdProfile(rest)
   elseif cmd == "alert" then cmdAlert(rest)
   elseif cmd == "talents" then cmdTalents()
   elseif cmd == "inspect" and rest:lower() == "clear" then
@@ -719,6 +740,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
     S.Register()
   elseif event == "PLAYER_LOGIN" then
     if not ns.db then ns.InitDB() end
+    if not ns.Profiles.key then ns.Profiles.Init(ns.db) end
     T.onCast = UI.OnCast
     T.onChange = queueChange
     if ns.RegisterPanel then ns.RegisterPanel() end
