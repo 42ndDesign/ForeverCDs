@@ -1,6 +1,6 @@
 # ForeverCDs
 
-## Unreleased
+## v0.3.0-beta
 
 - **Profiles.** Each character has its own profile, and a profile can be shared between characters. Switch, create, copy, reset or delete profiles on the new Profiles tab or with `/fcds profile`. Your current settings become the "Default" profile, and every character starts with a copy of it.
 - **Separate Party and Raid setups.** Each profile has one setup for parties and one for raids: which spells are shown, their order, and the window's position and look. Frame mode belongs to the Party setup, and the Frames tab and frame commands (`/fcds anchor`, `/fcds frames`) always edit it, even in a raid. Use a short list in raids and a detailed one in parties. A spell shown in only one of them is still tracked in both, so nothing is lost when the group changes.
