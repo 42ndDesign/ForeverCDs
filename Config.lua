@@ -3,20 +3,13 @@
 local ADDON, ns = ...
 local T, UI, F, S, Spells, TL = ns.Tracker, ns.UI, ns.Frames, ns.Sync, ns.Spells, ns.Talents
 
-local DB_VERSION = 2
+local DB_VERSION = 3
 
+-- Account-wide settings. Everything you see (window, frames, spells shown,
+-- alerts) lives in profiles: see Profiles.lua.
 ns.defaults = {
   version = DB_VERSION,
   spells = {},
-  layout = { point = "CENTER", x = 0, y = 0, scale = 1, width = 180, rowHeight = 20, style = "bars", grow = "down", locked = false },
-  party = {
-    mode = "window",
-    point = "LEFT", relativePoint = "RIGHT", x = 4, y = 0,
-    size = 20, spacing = 2, grow = "right", timerText = true, self = true,
-    framePattern = nil,
-  },
-  show = { solo = false, party = true, raid = true, self = true },
-  alerts = { ready = false, readySound = true, cast = false, players = {} },
   sync = true,
   talentCheck = true,
   talents = {},
@@ -36,13 +29,16 @@ end
 function ns.InitDB()
   if type(ForeverCDsDB) ~= "table" then ForeverCDsDB = {} end
   local db = ForeverCDsDB
+  local v = next(db) == nil and DB_VERSION or (tonumber(db.version) or 1)
   fill(db, ns.defaults)
   if type(db.spells) ~= "table" then db.spells = {} end
-  Spells.FillPresets(db.spells)
-  -- Reshaping, gated on db.version.
-  local v = tonumber(db.version) or 1
   -- v2: sync became the main way to see other players' cooldowns; on for everyone.
   if v < 2 then db.sync = true end
+  -- v3: settings moved into per-character profiles.
+  db.version = v
+  ns.Profiles.Migrate(db)
+  Spells.FillPresets(db.spells)
+  ns.Profiles.Init(db)
   db.version = DB_VERSION
   ns.db = db
 end
@@ -55,42 +51,51 @@ local function applyFrames() F.Update(); UI.Refresh() end
 local POINT_LIST = { "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "CENTER", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" }
 
 -- kind: bool | number | choice
+-- scope: "ctx" (a setup: the current group type's, or o.ctx when fixed),
+--        "profile" (the active profile) or "global" (account-wide).
 ns.options = {
-  { name = "lock",       path = { "layout", "locked" },  kind = "bool",   label = "Lock the window", apply = applyUI },
-  { name = "scale",      path = { "layout", "scale" },   kind = "number", min = 0.5, max = 2, step = 0.1, label = "Window scale", apply = applyUI },
-  { name = "width",      path = { "layout", "width" },   kind = "number", min = 100, max = 400, step = 10, label = "Row width (px)", apply = applyUI },
-  { name = "rowheight",  path = { "layout", "rowHeight" }, kind = "number", min = 12, max = 40, step = 1, label = "Row height (px)", apply = applyUI },
-  { name = "style",      path = { "layout", "style" },   kind = "choice", choices = { "bars", "icons" }, label = "Layout", apply = applyUI },
-  { name = "grow",       path = { "layout", "grow" },    kind = "choice", choices = { "down", "up" }, label = "Window grows", apply = applyUI },
-  { name = "solo",       path = { "show", "solo" },      kind = "bool",   label = "Show when solo", apply = applyFrames },
-  { name = "partyshow",  path = { "show", "party" },     kind = "bool",   label = "Show in a party", apply = applyFrames },
-  { name = "raid",       path = { "show", "raid" },      kind = "bool",   label = "Show in a raid", apply = applyFrames },
-  { name = "self",       path = { "show", "self" },      kind = "bool",   label = "Include yourself", apply = applyFrames },
-  { name = "partymode",  path = { "party", "mode" },     kind = "choice", choices = { "window", "frames" }, label = "Party display (raids always use the window)", apply = applyFrames },
-  { name = "point",      path = { "party", "point" },    kind = "choice", choices = POINT_LIST, label = "Strip anchor point", apply = applyFrames },
-  { name = "relpoint",   path = { "party", "relativePoint" }, kind = "choice", choices = POINT_LIST, label = "Unit frame point", apply = applyFrames },
-  { name = "x",          path = { "party", "x" },        kind = "number", min = -200, max = 200, step = 1, label = "X offset (px)", apply = applyFrames },
-  { name = "y",          path = { "party", "y" },        kind = "number", min = -200, max = 200, step = 1, label = "Y offset (px)", apply = applyFrames },
-  { name = "size",       path = { "party", "size" },     kind = "number", min = 12, max = 48, step = 1, label = "Icon size (px)", apply = applyFrames },
-  { name = "spacing",    path = { "party", "spacing" },  kind = "number", min = 0, max = 16, step = 1, label = "Icon spacing (px)", apply = applyFrames },
-  { name = "stripgrow",  path = { "party", "grow" },     kind = "choice", choices = { "right", "left", "up", "down" }, label = "Icons grow", apply = applyFrames },
-  { name = "timertext",  path = { "party", "timerText" }, kind = "bool",  label = "Timer text on icons", apply = applyFrames },
-  { name = "selfstrip",  path = { "party", "self" },     kind = "bool",   label = "Strip on your own frame", apply = applyFrames },
-  { name = "readyalert", path = { "alerts", "ready" },   kind = "bool",   label = "Alert when a cooldown is ready" },
-  { name = "readysound", path = { "alerts", "readySound" }, kind = "bool", label = "Play a sound with the ready alert" },
-  { name = "castalert",  path = { "alerts", "cast" },    kind = "bool",   label = "Print tracked casts" },
-  { name = "sync",       path = { "sync" },              kind = "bool",   label = "Share cooldowns with other ForeverCDs users" },
-  { name = "talents",    path = { "talentCheck" },       kind = "bool",   label = "Check talents by inspecting (out of combat)", apply = function() T.RebuildRoster() end },
+  { name = "lock",       scope = "ctx", path = { "layout", "locked" },  kind = "bool",   label = "Lock the window", apply = applyUI },
+  { name = "scale",      scope = "ctx", path = { "layout", "scale" },   kind = "number", min = 0.5, max = 2, step = 0.1, label = "Window scale", apply = applyUI },
+  { name = "width",      scope = "ctx", path = { "layout", "width" },   kind = "number", min = 100, max = 400, step = 10, label = "Row width (px)", apply = applyUI },
+  { name = "rowheight",  scope = "ctx", path = { "layout", "rowHeight" }, kind = "number", min = 12, max = 40, step = 1, label = "Row height (px)", apply = applyUI },
+  { name = "style",      scope = "ctx", path = { "layout", "style" },   kind = "choice", choices = { "bars", "icons" }, label = "Layout", apply = applyUI },
+  { name = "grow",       scope = "ctx", path = { "layout", "grow" },    kind = "choice", choices = { "down", "up" }, label = "Window grows", apply = applyUI },
+  { name = "solo",       scope = "profile", path = { "showSolo" },      kind = "bool",   label = "Show when solo", apply = applyFrames },
+  { name = "partyshow",  scope = "ctx", ctx = "party", path = { "show" }, kind = "bool", label = "Show in a party", apply = applyFrames },
+  { name = "raid",       scope = "ctx", ctx = "raid", path = { "show" },  kind = "bool", label = "Show in a raid", apply = applyFrames },
+  { name = "self",       scope = "ctx", path = { "self" },              kind = "bool",   label = "Include yourself", apply = applyFrames },
+  { name = "partymode",  scope = "ctx", ctx = "party", path = { "mode" }, kind = "choice", choices = { "window", "frames" }, label = "Party display (raids always use the window)", apply = applyFrames },
+  { name = "point",      scope = "ctx", path = { "frames", "point" },   kind = "choice", choices = POINT_LIST, label = "Strip anchor point", apply = applyFrames },
+  { name = "relpoint",   scope = "ctx", path = { "frames", "relativePoint" }, kind = "choice", choices = POINT_LIST, label = "Unit frame point", apply = applyFrames },
+  { name = "x",          scope = "ctx", path = { "frames", "x" },       kind = "number", min = -200, max = 200, step = 1, label = "X offset (px)", apply = applyFrames },
+  { name = "y",          scope = "ctx", path = { "frames", "y" },       kind = "number", min = -200, max = 200, step = 1, label = "Y offset (px)", apply = applyFrames },
+  { name = "size",       scope = "ctx", path = { "frames", "size" },    kind = "number", min = 12, max = 48, step = 1, label = "Icon size (px)", apply = applyFrames },
+  { name = "spacing",    scope = "ctx", path = { "frames", "spacing" }, kind = "number", min = 0, max = 16, step = 1, label = "Icon spacing (px)", apply = applyFrames },
+  { name = "stripgrow",  scope = "ctx", path = { "frames", "grow" },    kind = "choice", choices = { "right", "left", "up", "down" }, label = "Icons grow", apply = applyFrames },
+  { name = "timertext",  scope = "ctx", path = { "frames", "timerText" }, kind = "bool", label = "Timer text on icons", apply = applyFrames },
+  { name = "selfstrip",  scope = "ctx", path = { "frames", "self" },    kind = "bool",   label = "Strip on your own frame", apply = applyFrames },
+  { name = "readyalert", scope = "profile", path = { "alerts", "ready" }, kind = "bool", label = "Alert when a cooldown is ready" },
+  { name = "readysound", scope = "profile", path = { "alerts", "readySound" }, kind = "bool", label = "Play a sound with the ready alert" },
+  { name = "castalert",  scope = "profile", path = { "alerts", "cast" }, kind = "bool",  label = "Print tracked casts" },
+  { name = "sync",       scope = "global", path = { "sync" },           kind = "bool",   label = "Share cooldowns with other ForeverCDs users" },
+  { name = "talents",    scope = "global", path = { "talentCheck" },    kind = "bool",   label = "Check talents by inspecting (out of combat)", apply = function() T.RebuildRoster() end },
 }
 
-local function getOpt(o)
-  local t = ns.db
+-- kind: "party" | "raid" | nil (the current group type). Fixed o.ctx wins.
+local function optRoot(o, kind)
+  if o.scope == "ctx" then return ns.Ctx(o.ctx or kind) end
+  if o.scope == "profile" then return ns.Profile() end
+  return ns.db
+end
+
+local function getOpt(o, kind)
+  local t = optRoot(o, kind)
   for i = 1, #o.path - 1 do t = t[o.path[i]] end
   return t[o.path[#o.path]]
 end
 
-local function setOpt(o, v)
-  local t = ns.db
+local function setOpt(o, v, kind)
+  local t = optRoot(o, kind)
   for i = 1, #o.path - 1 do t = t[o.path[i]] end
   t[o.path[#o.path]] = v
   if o.apply then o.apply() end
@@ -102,23 +107,23 @@ local function findOpt(name)
 end
 
 -- Parse and set an option from text. Returns ok, message.
-local function setFromText(o, text)
+local function setFromText(o, text, kind)
   text = (text or ""):lower()
   if o.kind == "bool" then
     local v
     if text == "on" or text == "1" or text == "true" then v = true
     elseif text == "off" or text == "0" or text == "false" then v = false
-    elseif text == "" then v = not getOpt(o) end
+    elseif text == "" then v = not getOpt(o, kind) end
     if v == nil then return false, "use on or off" end
-    setOpt(o, v)
+    setOpt(o, v, kind)
   elseif o.kind == "number" then
     local n = tonumber(text)
     if not n then return false, ("a number from %s to %s"):format(o.min, o.max) end
     n = math.max(o.min, math.min(o.max, n))
-    setOpt(o, n)
+    setOpt(o, n, kind)
   else
     for _, c in ipairs(o.choices) do
-      if c:lower() == text then setOpt(o, c); return true end
+      if c:lower() == text then setOpt(o, c, kind); return true end
     end
     return false, "one of " .. table.concat(o.choices, ", ")
   end
@@ -144,7 +149,7 @@ local HELP = {
   "/fcds frames <pattern> | clear - custom unit-frame name pattern",
   "/fcds lock | unlock - lock or unlock the window",
   "/fcds test - simulated members and timers",
-  "/fcds reset - reset position, options, talent results and alert list; keep the spell list",
+  "/fcds reset - reset this character's profile, sync and talent results; keep the spell list and other profiles",
   "/fcds sync on | off | status - share cooldowns with other ForeverCDs users; status lists who runs it",
   "/fcds debug - log every cast event (saved on /reload; /fcds debug clear empties it)",
   "/fcds talents - who has Mana Tide / Power Infusion (checked by automatic inspect)",
@@ -158,7 +163,10 @@ local function printHelp()
   for _, l in ipairs(HELP) do ns.Print(l) end
 end
 
+local function onOff(on) return on and "|cff33ff33on|r" or "|cff999999off|r" end
+
 local function cmdList()
+  local prof = ns.Profile()
   local keys = {}
   for k in pairs(ns.db.spells) do keys[#keys + 1] = k end
   table.sort(keys)
@@ -166,11 +174,53 @@ local function cmdList()
     local s = ns.db.spells[k]
     local ids = {}
     for _, id in ipairs(s.ids or {}) do ids[#ids + 1] = tostring(id) end
-    ns.Print(("%s%s|r [%s] %s, ids %s, cd %ss%s"):format(
-      s.enabled and "|cff33ff33" or "|cff999999", s.name or k, k, s.class or "?",
-      table.concat(ids, ","), tostring(Spells.Cooldown(s)),
-      s.cdOverride and " (override)" or ""))
+    ns.Print(("%s [%s] %s, ids %s, cd %ss%s - party %s, raid %s"):format(
+      s.name or k, k, s.class or "?", table.concat(ids, ","), tostring(Spells.Cooldown(s)),
+      s.cdOverride and " (override)" or "", onOff(prof.party.spells[k]), onOff(prof.raid.spells[k])))
   end
+end
+
+-- Track a spell in one setup (kind nil = the current group type's). class sets
+-- the spell's class; fallbackClass is used only for a new spell no preset knows.
+-- Returns the catalog spell, or nil.
+function ns.AddSpell(query, class, kind, fallbackClass)
+  local setup = ns.Ctx(kind)
+  local existing = Spells.Lookup(ns.db.spells, query)
+  if existing then
+    setup.spells[existing.key] = true
+    if class then existing.class = class end
+    ns.Print(("Tracking %s (%s)."):format(existing.name, existing.class or "?"))
+    applyFrames()
+    return existing
+  end
+  local id, name = Spells.Resolve(query)
+  if not id or not name then
+    ns.Print(("Couldn't find a spell called %q. Try its spell ID."):format(query))
+    return nil
+  end
+  local presetKey, preset = Spells.PresetFor(id, name)
+  if presetKey and ns.db.spells[presetKey] then
+    local s = ns.db.spells[presetKey]
+    setup.spells[presetKey] = true
+    if class then s.class = class end
+    ns.Print(("Tracking %s (%s)."):format(s.name, s.class))
+    applyFrames()
+    return s
+  end
+  class = class or (preset and preset.class) or fallbackClass
+  if not class then
+    ns.Print(("Which class casts %s? e.g. /fcds add %s DRUID"):format(name, query))
+    return nil
+  end
+  local key = ns.KeyFor(name)
+  -- Non-Latin names reduce to nothing; never collide with another spell's key.
+  if key == "" or ns.db.spells[key] then key = "id" .. id end
+  ns.db.spells[key] = { key = key, name = name, class = class, ids = { id } }
+  setup.spells[key] = true
+  Spells.ClearCache()
+  ns.Print(("Tracking %s (%s, ID %d, cd %ss)."):format(name, class, id, tostring(Spells.Cooldown(ns.db.spells[key]))))
+  applyFrames()
+  return ns.db.spells[key]
 end
 
 local function cmdAdd(rest)
@@ -182,43 +232,23 @@ local function cmdAdd(rest)
   end
   local query = table.concat(words, " ")
   if query == "" then return ns.Print("Usage: /fcds add <spell name or ID> [CLASS]") end
-
-  local existing = Spells.Lookup(ns.db.spells, query)
-  if existing then
-    existing.enabled = true
-    if class then existing.class = class end
-    ns.Print(("Tracking %s (%s)."):format(existing.name, existing.class or "?"))
-    return applyFrames()
-  end
-  local id, name = Spells.Resolve(query)
-  if not id or not name then
-    return ns.Print(("Couldn't find a spell called %q. Try its spell ID."):format(query))
-  end
-  local presetKey, preset = Spells.PresetFor(id, name)
-  if presetKey and ns.db.spells[presetKey] then
-    local s = ns.db.spells[presetKey]
-    s.enabled = true
-    if class then s.class = class end
-    ns.Print(("Tracking %s (%s)."):format(s.name, s.class))
-    return applyFrames()
-  end
-  class = class or (preset and preset.class)
-  if not class then
-    return ns.Print(("Which class casts %s? e.g. /fcds add %s DRUID"):format(name, query))
-  end
-  local key = ns.KeyFor(name)
-  -- Non-Latin names reduce to nothing; never collide with another spell's key.
-  if key == "" or ns.db.spells[key] then key = "id" .. id end
-  ns.db.spells[key] = { key = key, name = name, class = class, ids = { id }, enabled = true }
-  Spells.ClearCache()
-  ns.Print(("Tracking %s (%s, ID %d, cd %ss)."):format(name, class, id, tostring(Spells.Cooldown(ns.db.spells[key]))))
-  applyFrames()
+  ns.AddSpell(query, class)
 end
 
+-- Presets are switched off in both setups of the active profile; custom spells
+-- leave the catalog and every profile.
 local function cmdRemove(rest)
   local s = Spells.Lookup(ns.db.spells, rest)
   if not s then return ns.Print(("Not tracking %q. /fcds list shows the keys."):format(rest)) end
-  if Spells.presets[s.key] then s.enabled = false else ns.db.spells[s.key] = nil end
+  if Spells.presets[s.key] then
+    local prof = ns.Profile()
+    prof.party.spells[s.key], prof.raid.spells[s.key] = nil, nil
+  else
+    ns.db.spells[s.key] = nil
+    for _, prof in pairs(ns.db.profiles) do
+      for _, kind in ipairs(ns.Profiles.KINDS) do prof[kind].spells[s.key] = nil end
+    end
+  end
   ns.Print(("Stopped tracking %s."):format(s.name))
   applyFrames()
 end
@@ -239,7 +269,7 @@ local function cmdAnchor(rest)
   if not p or not F.POINTS[p] or not F.POINTS[rp] then
     return ns.Print("Usage: /fcds anchor <point> <relativePoint> <x> <y>, e.g. LEFT RIGHT 4 0")
   end
-  local P = ns.db.party
+  local P = ns.Ctx().frames
   P.point, P.relativePoint = p, rp
   P.x = math.max(-200, math.min(200, tonumber(x)))
   P.y = math.max(-200, math.min(200, tonumber(y)))
@@ -248,14 +278,11 @@ local function cmdAnchor(rest)
 end
 
 local function cmdReset()
-  local spells = ns.db.spells
-  local saved = ns.db.saved
-  for k in pairs(ns.db) do ns.db[k] = nil end
-  for k, v in pairs(ns.defaults) do ns.db[k] = Spells.copy(v) end
-  ns.db.spells, ns.db.saved = spells, saved
+  ns.db.sync, ns.db.talentCheck, ns.db.talents = true, true, {}
+  ns.Profiles.Reset()
   if UI.frame then UI.ApplyLayout() end
   applyFrames()
-  ns.Print("Position and options reset. Spell list kept.")
+  ns.Print(("Profile %s reset. Spell list and other profiles kept."):format(ns.Profiles.name))
 end
 
 local function cmdAlert(rest)
@@ -265,7 +292,7 @@ local function cmdAlert(rest)
   if names ~= "clear" and names ~= "" then
     for n in names:gmatch("[^%s,]+") do players[n:lower()] = true end
   end
-  ns.db.alerts.players = players
+  ns.Profile().alerts.players = players
   if next(players) then ns.Print("Alerts limited to: " .. names) else ns.Print("Alerts for everyone.") end
 end
 
@@ -461,7 +488,7 @@ local function cmdTalents()
     TL.pending and (ns.roster[TL.pending.guid] and ns.roster[TL.pending.guid].name or "?") or "none"))
   local any = false
   for _, s in ipairs(Spells.Sorted(ns.db.spells)) do
-    if s.enabled and s.talent then
+    if Spells.IsTracked(s) and s.talent then
       for guid, m in pairs(ns.roster) do
         if m.class == s.class then
           any = true
@@ -472,7 +499,7 @@ local function cmdTalents()
       end
     end
   end
-  if not any then ns.Print("  No group members of a class with an enabled talent spell.") end
+  if not any then ns.Print("  No group members of a class with a tracked talent spell.") end
 end
 
 -- Diagnostic: how secret the client says each tracked spell and each group unit is.
@@ -555,11 +582,12 @@ local function onSlash(msg)
     ns.Print("Party display: " .. rest .. (rest == "frames" and " (raids still use the window)" or ""))
   elseif cmd == "anchor" then cmdAnchor(rest)
   elseif cmd == "frames" then
-    if rest == "" then return ns.Print("Frame pattern: " .. tostring(ns.db.party.framePattern or "none")) end
-    ns.db.party.framePattern = (rest:lower() ~= "clear") and rest or nil
+    local P = ns.Ctx().frames
+    if rest == "" then return ns.Print("Frame pattern: " .. tostring(P.framePattern or "none")) end
+    P.framePattern = (rest:lower() ~= "clear") and rest or nil
     F.noticed, F.scanCache = {}, {}
     applyFrames()
-    ns.Print("Frame pattern: " .. tostring(ns.db.party.framePattern or "none"))
+    ns.Print("Frame pattern: " .. tostring(P.framePattern or "none"))
   elseif cmd == "lock" or cmd == "unlock" then
     setOpt(findOpt("lock"), cmd == "lock")
     ns.Print(cmd == "lock" and "Window locked." or "Window unlocked: drag the blue bar to move it.")

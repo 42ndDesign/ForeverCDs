@@ -52,13 +52,15 @@ F.POINTS = POINTS
 ---------------------------------------------------------------------------
 -- Mode
 ---------------------------------------------------------------------------
--- Frame mode applies in a party (never in a raid) when the user picked it.
+-- Frame mode applies in a party (never in a raid) when the Party setup picks it.
 function F.Active()
-  if not ns.db or ns.db.party.mode ~= "frames" then return false end
+  if not ns.db then return false end
+  local setup = ns.Ctx("party")
+  if setup.mode ~= "frames" then return false end
   local ctx = ns.UI.Context()
   if ctx == "raid" then return false end
   if ctx == "solo" then return ns.UI.test end
-  return ns.db.show.party and true or false
+  return setup.show and true or false
 end
 
 function F.IsAttached(guid) return F.attached[guid] ~= nil end
@@ -66,7 +68,8 @@ function F.IsAttached(guid) return F.attached[guid] ~= nil end
 -- The player's own strip is off, or "Include yourself" is off: they are left
 -- out of frame mode entirely.
 function F.Skipped(guid)
-  return guid == T.playerGUID and (not ns.db.party.self or ns.db.show.self == false)
+  local setup = ns.Ctx("party")
+  return guid == T.playerGUID and (not setup.frames.self or setup.self == false)
 end
 
 ---------------------------------------------------------------------------
@@ -157,7 +160,7 @@ end
 
 -- Returns the unit frame and a label saying where it was found (for the options panel).
 function F.FindFrame(unit)
-  local P = ns.db.party
+  local P = ns.Ctx("party").frames
   local f = fromPattern(P.framePattern, unit)
   if f then return f, "Custom pattern" end
   for i, pat in ipairs(F.KNOWN_PATTERNS) do
@@ -225,7 +228,7 @@ local function getStrip(key)
 end
 
 local function anchor(strip, unitFrame)
-  local P = ns.db.party
+  local P = ns.Ctx("party").frames
   strip:ClearAllPoints()
   local point = POINTS[P.point] and P.point or "LEFT"
   local rel = POINTS[P.relativePoint] and P.relativePoint or "RIGHT"
@@ -240,7 +243,7 @@ end
 
 -- entries = { { spell, entry }, ... }
 local function layoutStrip(strip, entries)
-  local P = ns.db.party
+  local P = ns.Ctx("party").frames
   local size, gap = P.size or 20, P.spacing or 2
   local dx, dy = 0, 0
   if P.grow == "left" then dx = -1 elseif P.grow == "up" then dy = 1 elseif P.grow == "down" then dy = -1 else dx = 1 end

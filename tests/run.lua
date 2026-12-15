@@ -87,11 +87,18 @@ local function profileDB(char)
 end
 
 local function freshDB()
-  ns.db = { spells = {}, show = { self = true }, sync = true }
-  Spells.FillPresets(ns.db.spells)
+  profileDB()
   Spells.ClearCache()
   T.Reset()
   if ns.Sync then ns.Sync.Reset() end
+end
+
+-- Turn a spell on (or off with on == false) in both setups, or one kind.
+local function enable(key, on, kind)
+  local p = ns.Profile()
+  for _, k in ipairs(kind and { kind } or { "party", "raid" }) do
+    p[k].spells[key] = (on ~= false) or nil
+  end
 end
 
 local function party(list)
@@ -109,11 +116,14 @@ local LOW = { guid = "Player-1-LOW", name = "Sprout", class = "DRUID", level = 2
 ---------------------------------------------------------------------------
 -- Spells
 ---------------------------------------------------------------------------
-test("default list tracks Innervate only", function()
+test("default setups show Innervate only", function()
   freshDB()
-  local enabled = {}
-  for k, s in pairs(ns.db.spells) do if s.enabled then enabled[#enabled + 1] = k end end
-  eq(#enabled, 1); eq(enabled[1], "innervate")
+  for _, kind in ipairs({ "party", "raid" }) do
+    local on = {}
+    for k in pairs(ns.Profile()[kind].spells) do on[#on + 1] = k end
+    eq(#on, 1, kind); eq(on[1], "innervate", kind)
+  end
+  eq(ns.db.spells.innervate.enabled, nil, "catalog has no enabled flag")
 end)
 
 test("rank matching by id and by name", function()
@@ -128,12 +138,9 @@ end)
 test("presets never overwrite user edits", function()
   freshDB()
   ns.db.spells.innervate.cdOverride = 300
-  ns.db.spells.innervate.enabled = false
-  ns.db.spells.fearward.enabled = true
   Spells.FillPresets(ns.db.spells)
   eq(ns.db.spells.innervate.cdOverride, 300)
-  eq(ns.db.spells.innervate.enabled, false)
-  eq(ns.db.spells.fearward.enabled, true)
+  eq(ns.db.spells.fearward.enabled, nil)
 end)
 
 test("cooldown length: override > base > preset", function()
@@ -387,7 +394,7 @@ end)
 
 test("a departed player's running cooldown outlives the 30-minute retention", function()
   freshDB()
-  ns.db.spells.layonhands.enabled = true
+  enable("layonhands")
   local PAL = { guid = "Player-1-PAL", name = "Holy", class = "PALADIN", level = 60 }
   party({ player = ME, party1 = PAL })
   T.Start(PAL.guid, "layonhands", clock, 3600, "cast")
@@ -497,7 +504,7 @@ local SHB = { guid = "Player-1-SHB", name = "Storm", class = "SHAMAN", level = 6
 
 local function talentDB()
   freshDB()
-  ns.db.spells.manatidetotem.enabled = true
+  enable("manatidetotem")
   ns.db.talents = {}
   TL.pending, TL.failed, TL.tries, TL.last, TL.paused = nil, {}, {}, -100, nil
   notified = {}
@@ -746,7 +753,7 @@ end)
 test("own state covers every spell of our class, switched on or not", function()
   local me = { guid = "Player-1-ME2", name = "Me", class = "PALADIN", level = 60, known = { [633] = true, [1022] = true } }
   syncSetup(me)
-  eq(ns.db.spells.layonhands.enabled, false, "default: off")
+  eq(Spells.IsTracked(ns.db.spells.layonhands), false, "default: off")
   T.OnCast("player", "c", 633)
   local entries = Sy.OwnState()
   local got = {}
@@ -805,9 +812,9 @@ end)
 
 test("a member's hello starts timers and hides spells they lack", function()
   syncSetup()
-  ns.db.spells.layonhands.enabled = true
-  ns.db.spells.divineintervention.enabled = true
-  ns.db.spells.blessingofprotection.enabled = true
+  enable("layonhands")
+  enable("divineintervention")
+  enable("blessingofprotection")
   eq(#T.Eligible(ns.db.spells.divineintervention), 1, "unknown: listed")
   Sy.OnMessage("FCDS", "H|2|blessingofprotection=0,divineintervention=-,layonhands=1800", "PARTY", "Light")
   eq(#T.Eligible(ns.db.spells.divineintervention), 0, "says they lack it")
@@ -832,7 +839,7 @@ test("sync off sends and reads nothing", function()
   ns.db.sync = false
   Sy.Tick(clock); Sy.Tick(clock + 1)
   eq(#sent, 0)
-  ns.db.spells.layonhands.enabled = true
+  enable("layonhands")
   Sy.OnMessage("FCDS", "H|2|layonhands=100", "PARTY", "Light")
   eq(ns.cds[PAL.guid], nil)
 end)
@@ -854,8 +861,8 @@ end)
 ---------------------------------------------------------------------------
 local function meterSetup()
   freshDB()
-  ns.db.spells.layonhands.enabled = true
-  ns.db.spells.soulstoneresurrection.enabled = true
+  enable("layonhands")
+  enable("soulstoneresurrection")
   meter.sessions, meter.spells, meter.secret, restricted = { { sessionID = 7 } }, {}, nil, 0
   party({ player = ME, party1 = DRU, party2 = PAL })
 end
@@ -1134,5 +1141,20 @@ test("order: unlisted spells go last, removed keys are skipped", function()
   db.spells.aacustom = { key = "aacustom", name = "Aaa", class = "DRUID", ids = { 2 }, cd = 5 }
   eq(keysOf(Spells.ForClass(db.spells, s, "DRUID")), "rebirth,innervate,tranquility,aacustom")
 end)
+test("a spell shown only in raid is still recorded from a party cast", function()
+  freshDB()
+  enable("rebirth", true, "raid")
+  party({ player = ME, party1 = DRU })
+  T.OnCast("party1", "c", 20484)
+  eq(T.GetState(DRU.guid, "rebirth"), "cooldown")
+end)
+
+test("a spell on in neither setup is not recorded", function()
+  freshDB()
+  party({ player = ME, party1 = DRU })
+  T.OnCast("party1", "c", 20484)
+  eq(ns.cds[DRU.guid] and ns.cds[DRU.guid].rebirth, nil)
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then os.exit(1) end

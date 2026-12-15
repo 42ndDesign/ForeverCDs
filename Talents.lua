@@ -40,11 +40,11 @@ function TL.Enabled()
   return not ns.db or ns.db.talentCheck ~= false
 end
 
--- Classes that have an enabled talent spell, as a set.
+-- Classes that have a tracked talent spell, as a set.
 function TL.NeededClasses()
   local set, any = {}, false
   for _, s in pairs((ns.db and ns.db.spells) or {}) do
-    if type(s) == "table" and s.enabled and s.talent and s.class then set[s.class] = true; any = true end
+    if type(s) == "table" and ns.Spells.IsTracked(s) and s.talent and s.class then set[s.class] = true; any = true end
   end
   return set, any
 end

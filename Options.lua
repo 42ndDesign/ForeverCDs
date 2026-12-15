@@ -391,14 +391,14 @@ local function buildHeader()
   sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
 
   O.lockBtn = Button(h, "Unlock window", "primary", 120, 30, function()
-    ns.Slash(ns.db.layout.locked and "unlock" or "lock")
+    ns.Slash(ns.Ctx().layout.locked and "unlock" or "lock")
   end)
   O.lockBtn:SetPoint("RIGHT", -20, 0)
   O.testBtn = Button(h, "Test mode", "secondary", 96, 30, function() UI.SetTest(not UI.test) end)
   O.testBtn:SetPoint("RIGHT", O.lockBtn, "LEFT", -12, 0)
   Tip(O.testBtn, "Shows simulated members so you can check layout solo.")
   refreshers.header = function()
-    local locked = ns.db.layout.locked
+    local locked = ns.Ctx().layout.locked
     O.lockBtn.text:SetText(locked and "Unlock window" or "Lock window")
     O.lockBtn:SetKind(locked and "primary" or "outline")
     O.testBtn.text:SetText(UI.test and "Stop test" or "Test mode")
@@ -576,7 +576,7 @@ local function buildSpells(p)
     r:SetPoint("RIGHT", content, "RIGHT")
     r.bg = Tex(r, COL.onRow); r.bg:SetAllPoints()
     local line = Tex(r, COL.rowLine, "BORDER"); line:SetHeight(1); line:SetPoint("BOTTOMLEFT"); line:SetPoint("BOTTOMRIGHT")
-    r.toggle = Toggle(r, nil, function(on) r.spell.enabled = on; ns.ApplyFrames(); O.Refresh() end)
+    r.toggle = Toggle(r, nil, function(on) ns.Ctx().spells[r.spell.key] = on or nil; ns.ApplyFrames(); O.Refresh() end)
     r.toggle:SetPoint("LEFT", COLS[1], 0)
     r.iconBorder = Box(r, COL.bg, COL.line2); r.iconBorder:SetSize(28, 28); r.iconBorder:SetPoint("LEFT", COLS[2], 0)
     r.icon = r.iconBorder:CreateTexture(nil, "ARTWORK")
@@ -619,7 +619,7 @@ local function buildSpells(p)
       local r = rows[i] or newRow(i)
       rows[i] = r
       r.spell = s
-      local on = s.enabled and true or false
+      local on = Spells.IsShown(s)
       r.bg:SetShown(on)
       r.toggle:Set(on)
       r.icon:SetTexture(Spells.IconOf(s))
@@ -727,7 +727,7 @@ local function buildWindow(p)
   end
 
   refreshers.window = function()
-    local L = ns.db.layout
+    local L = ns.Ctx().layout
     style:Set(L.style); grow:Set(L.grow)
     scale:Set(L.scale or 1); width:Set(L.width or 180); height:Set(L.rowHeight or 20)
     for _, b in ipairs(chips) do b:SetKind(get(b.opt) and "selected" or "off") end
@@ -853,7 +853,7 @@ local function buildParty(p)
   pat:SetPoint("TOPLEFT", patl, "BOTTOMLEFT", 0, -4); pat:SetPoint("RIGHT")
 
   local function layoutMockStrip(f, icons)
-    local P = ns.db.party
+    local P = ns.Ctx("party").frames
     local size, gap = P.size or 20, P.spacing or 2
     local dx, dy = 0, 0
     if P.grow == "left" then dx = -1 elseif P.grow == "up" then dy = 1 elseif P.grow == "down" then dy = -1 else dx = 1 end
@@ -890,8 +890,8 @@ local function buildParty(p)
   end
 
   refreshers.party = function()
-    local P = ns.db.party
-    mode:Set(P.mode); pt:Set(P.point); rp:Set(P.relativePoint)
+    local S = ns.Ctx("party"); local P = S.frames
+    mode:Set(S.mode); pt:Set(P.point); rp:Set(P.relativePoint)
     for _, s in ipairs(steps) do s:Set(get(s.opt)) end
     grow:Set(P.grow); timer:Set(P.timerText); selfc:Set(P.self)
     pat:SetValue(P.framePattern or "")
@@ -904,7 +904,7 @@ local function buildParty(p)
       f.strip:SetShown(show)
       if show then layoutMockStrip(f, icons) end
     end
-    local alpha = P.mode == "frames" and 1 or 0.45
+    local alpha = S.mode == "frames" and 1 or 0.45
     box:SetAlpha(alpha)
 
     -- Frames found
@@ -926,9 +926,9 @@ local function buildParty(p)
         r.who:SetText(e.m.name or "?"); Color(r.who, classColorHex(e.m.class))
         local where, dot
         if F.Skipped(e.guid) then
-          where = (ns.db.show.self == false) and "Include yourself is off" or "Icons on your frame are off"
+          where = (S.self == false) and "Include yourself is off" or "Icons on your frame are off"
           dot = COL.knobOff
-        elseif P.mode ~= "frames" then where, dot = "Window mode", COL.knobOff
+        elseif S.mode ~= "frames" then where, dot = "Window mode", COL.knobOff
         elseif F.attached[e.guid] then where, dot = F.source[e.guid] or "Found", COL.green
         elseif F.missing[e.guid] then where, dot = "Not found: shown in the window", COL.amber
         else where, dot = "No tracked spells", COL.knobOff end
@@ -970,7 +970,7 @@ local function buildAlerts(p)
   local only = SmallLabel(c1, "Only for"); only:SetPoint("TOPLEFT", ex1, "BOTTOMLEFT", 0, -14)
   local chips = {}
   local addP = Input(c1, 130, 24, "Add a player...", function(text)
-    for n in text:gmatch("[^%s,]+") do ns.db.alerts.players[n:lower()] = true end
+    for n in text:gmatch("[^%s,]+") do ns.Profile().alerts.players[n:lower()] = true end
     c1.addP:SetText(""); O.Refresh()
   end)
   c1.addP = addP
@@ -1016,7 +1016,7 @@ local function buildAlerts(p)
   reset:SetPoint("BOTTOMRIGHT")
 
   refreshers.alerts = function()
-    local A = ns.db.alerts
+    local A = ns.Profile().alerts
     t1:Set(A.ready); sound:Set(A.readySound); t2:Set(A.cast)
     c3.toggle:Set(ns.db.sync); c4.toggle:Set(ns.debug)
     -- Player chips

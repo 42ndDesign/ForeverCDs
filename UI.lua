@@ -20,13 +20,9 @@ function UI.Context()
   return "solo"
 end
 
+-- Spells shown in the current setup: classes in rail order, each in priority order.
 function UI.SortedSpells()
-  local list = {}
-  for _, s in pairs(ns.db.spells) do
-    if type(s) == "table" and s.enabled then list[#list + 1] = s end
-  end
-  table.sort(list, function(a, b) return (a.name or a.key) < (b.name or b.key) end)
-  return list
+  return ns.Spells.Ordered(ns.db.spells, ns.Ctx())
 end
 
 local TEST_NAMES = { "Leafwind", "Thornbark", "Mossheart" }
@@ -133,7 +129,7 @@ end
 -- keeps its corner in place. GetLeft/GetTop and SetPoint offsets are in the
 -- window's own scaled units, hence the multiply and divide by its scale.
 function UI.SavePosition()
-  local f, L = UI.frame, ns.db.layout
+  local f, L = UI.frame, ns.Ctx().layout
   local left = f:GetLeft()
   if not left then return end
   local s = f:GetScale() or 1
@@ -147,7 +143,7 @@ function UI.SavePosition()
 end
 
 function UI.ApplyPosition()
-  local f, L = UI.frame, ns.db.layout
+  local f, L = UI.frame, ns.Ctx().layout
   local s = f:GetScale() or 1
   if not L.ui then
     -- Saved by an older version in the window's own units: keep it where it is now.
@@ -171,7 +167,7 @@ end
 
 function UI.ApplyLayout()
   if not UI.frame then return end
-  local L = ns.db.layout
+  local L = ns.Ctx().layout
   UI.frame:SetScale(math.max(0.5, math.min(2, L.scale or 1)))
   UI.frame:SetWidth(L.width or 180)
   UI.ApplyPosition()
@@ -180,7 +176,7 @@ function UI.ApplyLayout()
 end
 
 function UI.ApplyLock()
-  local f, locked = UI.frame, ns.db.layout.locked
+  local f, locked = UI.frame, ns.Ctx().layout.locked
   if not f then return end
   if f.SetBackdropColor then
     if locked and not UI.test then
@@ -193,7 +189,7 @@ function UI.ApplyLock()
   UI.handle:SetShown(not locked)
 end
 
-local function rowHeight() return ns.db.layout.rowHeight or 20 end
+local function rowHeight() return ns.Ctx().layout.rowHeight or 20 end
 
 local function newHeader()
   local h = CreateFrame("Frame", nil, UI.frame)
@@ -281,7 +277,7 @@ function UI.ShowTooltip(owner, e, spell)
 end
 
 local function styleRow(r, e, spell, width)
-  local L = ns.db.layout
+  local L = ns.Ctx().layout
   local h = rowHeight()
   if r._w ~= width or r._h ~= h then
     r._w, r._h = width, h
@@ -319,15 +315,16 @@ end
 -- Should the window be visible at all in this context?
 function UI.ContextShown()
   local ctx = UI.Context()
-  return ns.db.show[ctx] and true or false
+  if ctx == "solo" then return ns.Profile().showSolo and true or false end
+  return ns.Ctx(ctx).show and true or false
 end
 
 function UI.Refresh()
   local f = UI.frame
   if not f or not ns.db then return end
   local now = ns.Now()
-  local width = ns.db.layout.width or 180
-  local unlocked = not ns.db.layout.locked
+  local width = ns.Ctx().layout.width or 180
+  local unlocked = not ns.Ctx().layout.locked
   local allowed = UI.ContextShown() or UI.test
   local y, nr, nh = PAD, 0, 0
   if allowed then
@@ -391,13 +388,13 @@ end
 UI.prevState = {}
 
 local function alertAllowed(name)
-  local players = ns.db.alerts.players
+  local players = ns.Profile().alerts.players
   if type(players) ~= "table" or next(players) == nil then return true end
   return players[(name or ""):lower()] and true or false
 end
 
 function UI.CheckReadyAlerts()
-  local A = ns.db.alerts
+  local A = ns.Profile().alerts
   local now = ns.Now()
   -- Rebuilt each pass: someone who left on cooldown and rejoins ready gets no late alert.
   local prevState, nextState = UI.prevState, {}
@@ -423,7 +420,7 @@ end
 
 function UI.OnCast(guid, spell)
   local m = ns.roster[guid]
-  if not ns.db.alerts.cast or not m or not alertAllowed(m.name) then return end
+  if not ns.Profile().alerts.cast or not m or not alertAllowed(m.name) then return end
   local k = guid .. "\0" .. spell.key
   local function say()
     local p = T.pendingCast[k]
@@ -461,8 +458,13 @@ function UI.Start()
   end
 end
 
--- Group type changed: re-pick window or frame mode.
+-- Group type changed: switch to that setup's window layout, re-pick window or frame mode.
 function UI.UpdateMode()
+  local kind = ns.Profiles.GroupKind()
+  if UI.kind ~= kind then
+    UI.kind = kind
+    UI.ApplyLayout()
+  end
   if ns.Frames then ns.Frames.Update() end
   UI.Refresh()
 end

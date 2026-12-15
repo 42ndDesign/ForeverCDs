@@ -44,18 +44,19 @@ end
 Spells.copy = copy
 
 -- Fill missing preset fields into the saved spell table without touching user edits.
+-- Which spells are shown lives in each profile's setups, not here.
+local CATALOG_SKIP = { enabled = true }
 function Spells.FillPresets(spells)
   for key, p in pairs(Spells.presets) do
     local s = spells[key]
     if s == nil then
       s = copy(p)
-      s.enabled = p.enabled and true or false
+      s.enabled = nil
       spells[key] = s
     elseif type(s) == "table" then
       for k, v in pairs(p) do
-        if s[k] == nil then s[k] = copy(v) end
+        if s[k] == nil and not CATALOG_SKIP[k] then s[k] = copy(v) end
       end
-      if s.enabled == nil then s.enabled = false end
     end
   end
   for key, s in pairs(spells) do
@@ -116,11 +117,11 @@ function Spells.Matches(id, spell, name)
   return false
 end
 
--- First enabled tracked spell matching the cast, or nil. With class, a spell of
+-- First tracked spell matching the cast, or nil. With class, a spell of
 -- that class matches even when switched off (the player's own, for sync).
 function Spells.Find(spells, id, name, class)
   for _, s in pairs(spells) do
-    if type(s) == "table" and (s.enabled or (class and s.class == class)) and Spells.Matches(id, s, name) then
+    if type(s) == "table" and (Spells.IsTracked(s) or (class and s.class == class)) and Spells.Matches(id, s, name) then
       return s
     end
   end

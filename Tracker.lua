@@ -159,7 +159,7 @@ end
 -- known to lack the talent.
 function T.Eligible(spell)
   local list = {}
-  local showSelf = not ns.db or ns.db.show == nil or ns.db.show.self ~= false
+  local showSelf = not ns.db or type(ns.db.profiles) ~= "table" or ns.Ctx().self ~= false
   for guid, m in pairs(ns.roster) do
     if m.class == spell.class and (showSelf or guid ~= T.playerGUID) then
       local ok
@@ -263,7 +263,7 @@ function T.OnCast(unit, castGUID, spellID)
   ns.Debug(("  -> tracked %s, %d s"):format(spell.key, duration))
   if ns.Talents then ns.Talents.NoteCast(guid, spell) end
   T.Start(guid, spell.key, now, duration, "cast")
-  if spell.enabled then
+  if ns.Spells.IsTracked(spell) then
     T.pendingCast[dk] = { t = now, guid = guid, spell = spell }
     if T.onCast then T.onCast(guid, spell) end
   end
@@ -476,7 +476,7 @@ end
 function T.OnSync(guid, key, remaining)
   if not guid or not ns.roster[guid] then return false end
   local spell = spells()[key]
-  if type(spell) ~= "table" or not spell.enabled then return false end
+  if type(spell) ~= "table" or not ns.Spells.IsTracked(spell) then return false end
   if type(remaining) ~= "number" or remaining < 0 or remaining > 7200 then return false end
   local duration = ns.Spells.Cooldown(spell)
   if duration <= 0 then duration = remaining end
