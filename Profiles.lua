@@ -132,3 +132,69 @@ end
 function ns.Ctx(kind)
   return ns.Profile()[kind or P.GroupKind()]
 end
+
+---------------------------------------------------------------------------
+-- Operations (options panel and /fcds profile)
+---------------------------------------------------------------------------
+function P.Changed()
+  if P.onChange then P.onChange() end
+end
+
+function P.List()
+  local names = {}
+  for name in pairs(ns.db.profiles) do names[#names + 1] = name end
+  table.sort(names)
+  return names
+end
+
+-- Switch this character to a profile, creating it from defaults if missing.
+function P.Use(name)
+  if type(name) ~= "string" or name == "" then return false end
+  local db = ns.db
+  if db.profiles[name] == nil then db.profiles[name] = P.NewProfile() end
+  P.name = name
+  if P.key then db.profileKeys[P.key] = name end
+  P.Changed()
+  return true
+end
+
+function P.New(name)
+  if type(name) ~= "string" or name == "" or ns.db.profiles[name] ~= nil then return false end
+  ns.db.profiles[name] = P.NewProfile()
+  return P.Use(name)
+end
+
+-- Overwrite the active profile with a copy of another.
+function P.CopyFrom(name)
+  local src = ns.db.profiles[name]
+  if type(src) ~= "table" or name == P.name then return false end
+  ns.db.profiles[P.name] = copy(src)
+  P.Changed()
+  return true
+end
+
+-- Overwrite one setup of the active profile with a copy of the other.
+function P.CopyCtx(from, to)
+  local prof = ns.Profile()
+  if from == to or type(prof[from]) ~= "table" or type(prof[to]) ~= "table" then return false end
+  prof[to] = copy(prof[from])
+  if to == "raid" then prof.raid.mode = "window" end  -- no raid frame mode yet
+  P.Changed()
+  return true
+end
+
+function P.Reset()
+  ns.db.profiles[P.name] = P.NewProfile()
+  P.Changed()
+end
+
+-- Delete another profile; characters that used it fall back to Default.
+function P.Delete(name)
+  local db = ns.db
+  if name == P.name or name == P.DEFAULT or db.profiles[name] == nil then return false end
+  db.profiles[name] = nil
+  for char, n in pairs(db.profileKeys) do
+    if n == name then db.profileKeys[char] = P.DEFAULT end
+  end
+  return true
+end

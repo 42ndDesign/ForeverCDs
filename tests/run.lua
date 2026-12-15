@@ -1026,5 +1026,66 @@ test("profiles: Ctx picks raid in a raid, party otherwise", function()
   raid = false
 end)
 
+test("profiles: New, Use and List", function()
+  local db = profileDB()
+  eq(Pr.New("Raid main"), true)
+  eq(Pr.name, "Raid main"); eq(db.profileKeys["Me - Realm"], "Raid main")
+  eq(Pr.New("Raid main"), false, "duplicate")
+  eq(Pr.New(""), false, "empty")
+  eq(table.concat(Pr.List(), ","), "Default,Me - Realm,Raid main")
+  eq(Pr.Use("Default"), true); eq(Pr.name, "Default")
+  eq(Pr.Use("Brand new"), true); eq(type(db.profiles["Brand new"]), "table")
+end)
+
+test("profiles: CopyFrom and CopyCtx make copies", function()
+  local db = profileDB()
+  db.profiles.Default.party.spells.rebirth = true
+  eq(Pr.CopyFrom("Default"), true)
+  eq(ns.Profile().party.spells.rebirth, true)
+  ns.Profile().party.spells.rebirth = nil
+  eq(db.profiles.Default.party.spells.rebirth, true, "source untouched")
+  eq(Pr.CopyFrom(Pr.name), false, "self")
+  eq(Pr.CopyFrom("Nope"), false, "missing")
+  local p = ns.Profile()
+  p.party.spells.tranquility = true; p.party.mode = "frames"
+  eq(Pr.CopyCtx("party", "raid"), true)
+  eq(ns.Profile().raid.spells.tranquility, true)
+  eq(ns.Profile().raid.mode, "window", "raid stays on the window")
+  ns.Profile().raid.spells.tranquility = nil
+  eq(ns.Profile().party.spells.tranquility, true, "party untouched")
+  eq(Pr.CopyCtx("party", "party"), false)
+end)
+
+test("profiles: Reset", function()
+  profileDB()
+  ns.Profile().party.spells.rebirth = true
+  ns.Profile().showSolo = true
+  Pr.Reset()
+  eq(ns.Profile().party.spells.rebirth, nil); eq(ns.Profile().showSolo, false)
+  eq(ns.Profile().party.spells.innervate, true)
+end)
+
+test("profiles: Delete", function()
+  local db = profileDB()
+  Pr.New("Shared")
+  db.profileKeys["Alt - Realm"] = "Shared"
+  eq(Pr.Delete("Shared"), false, "active")
+  Pr.Use("Default")
+  eq(Pr.Delete("Default"), false, "Default stays")
+  eq(Pr.Delete("Shared"), true)
+  eq(db.profiles.Shared, nil)
+  eq(db.profileKeys["Alt - Realm"], "Default")
+  eq(Pr.Delete("Nope"), false)
+end)
+
+test("profiles: changes call onChange", function()
+  profileDB()
+  local n = 0
+  Pr.onChange = function() n = n + 1 end
+  Pr.New("X"); Pr.Use("Default"); Pr.CopyFrom("X"); Pr.CopyCtx("party", "raid"); Pr.Reset()
+  Pr.onChange = nil
+  eq(n, 5)
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then os.exit(1) end
