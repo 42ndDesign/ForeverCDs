@@ -457,7 +457,8 @@ end
 ---------------------------------------------------------------------------
 -- Spells tab
 ---------------------------------------------------------------------------
-local CLASS_LIST = { "DRUID", "PALADIN", "PRIEST", "SHAMAN", "WARLOCK", "MAGE", "HUNTER", "ROGUE", "WARRIOR" }
+local CLASS_LIST = Spells.CLASS_ORDER
+local CLASS_ICONS = "Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes"
 
 local function classColorHex(class)
   local r, g, b = ns.ClassColor(class)
@@ -471,85 +472,92 @@ local function memberCount(spell)
   return ("%d %s%s"):format(n, cname, n == 1 and "" or "s"), true
 end
 
+local function classHasSpells(class)
+  for _, s in pairs(ns.db.spells) do
+    if type(s) == "table" and s.class == class then return true end
+  end
+  return false
+end
+
+-- Class of the first spell shown in the selected setup, else the first class.
+function O.DefaultClass()
+  local first = Spells.Ordered(ns.db.spells, ns.Ctx(O.ctx))[1]
+  return first and first.class or CLASS_LIST[1]
+end
+
 local function buildSpells(p)
   local h = Heading(p, "Tracked spells"); h:SetPoint("TOPLEFT")
   local talentChk = Check(p, "Check talents (auto inspect)", function(v) set("talents", v); O.Refresh() end)
   talentChk:SetPoint("TOPRIGHT", 0, -2)
   Tip(talentChk, "Out of combat, quietly inspects group members of a class with a talent spell (Mana Tide Totem, Power Infusion), one every 2 seconds, and hides the spell for those without the talent. /fcds talents lists the results.")
-  local sub = Muted(p, "Shown for every group member of that class. Talent spells hide players an inspect shows lack the talent. Click a cooldown to set your own.")
+  local sub = Muted(p, "Pick a class. Spells show in this order: first is the leftmost icon on party frames and the top of the window.")
   sub:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -6)
   sub:SetPoint("RIGHT", p, "RIGHT")
 
-  -- Add row: [ name input ][ class menu ][ Add ]
-  local addLabel = SmallLabel(p, "Add a spell"); addLabel:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -14)
+  -- Class icons
+  local classBtns = {}
+  for i, c in ipairs(CLASS_LIST) do
+    local b = Box(p, COL.input, COL.line2, "Button")
+    b:SetSize(40, 40)
+    if i == 1 then b:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -12)
+    else b:SetPoint("LEFT", classBtns[i - 1], "RIGHT", 6, 0) end
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetPoint("TOPLEFT", 2, -2); b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+    local tc = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[c]
+    if tc then
+      b.icon:SetTexture(CLASS_ICONS)
+      b.icon:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
+    else
+      b.icon:SetColorTexture(ns.ClassColor(c))
+    end
+    b.badge = Text(b, 10, COL.text, "RIGHT")
+    b.badge:SetPoint("BOTTOMRIGHT", -3, 3)
+    b.badge:SetShadowOffset(1, -1)
+    b.class = c
+    b:SetScript("OnClick", function() O.class = c; O.Refresh() end)
+    Tip(b, Spells.CLASS_NAMES[c] or c)
+    classBtns[i] = b
+  end
+
+  local classLine = Text(p, 13, COL.text)
+  classLine:SetPoint("TOPLEFT", classBtns[1], "BOTTOMLEFT", 0, -14)
+
+  -- Add row, pinned to the bottom
   local addRow = CreateFrame("Frame", nil, p)
-  addRow:SetPoint("TOPLEFT", addLabel, "BOTTOMLEFT", 0, -4)
-  addRow:SetPoint("RIGHT", p, "RIGHT")
+  addRow:SetPoint("BOTTOMLEFT"); addRow:SetPoint("BOTTOMRIGHT")
   addRow:SetHeight(30)
-  local addClass = nil
+  local addLabel = SmallLabel(p, "Add a spell")
+  addLabel:SetPoint("BOTTOMLEFT", addRow, "TOPLEFT", 0, 4)
   local add = Input(addRow, 100, 30, "Spell name or ID", function(text)
     if text == "" then return end
-    ns.Slash("add " .. text .. (addClass and (" " .. addClass) or ""))
+    local s = ns.AddSpell(text, nil, O.ctx, O.class)
+    if s then O.class = s.class end
     p.addBox:SetText("")
     O.Refresh()
   end)
   p.addBox = add
   add:SetPoint("LEFT")
-
   local addBtn = Button(addRow, "Add", "outline", 64, 30, function() add:GetScript("OnEnterPressed")(add) end)
   addBtn:SetPoint("RIGHT")
-
-  local classBtn = Button(addRow, "Class: auto", "secondary", 120, 30, nil)
-  classBtn:SetPoint("RIGHT", addBtn, "LEFT", -8, 0)
-  classBtn.text:ClearAllPoints(); classBtn.text:SetPoint("LEFT", 10, 0)
-  local chev = Text(classBtn, 10, COL.muted); chev:SetPoint("RIGHT", -10, 0); chev:SetText("v")
-  local classLabel = SmallLabel(p, "Class"); classLabel:SetPoint("BOTTOMLEFT", classBtn, "TOPLEFT", 0, 4)
-  add:SetPoint("RIGHT", classBtn, "LEFT", -8, 0)
-
-  -- Class menu
-  local menu = Box(p, COL.raised, COL.line2)
-  menu:SetFrameStrata("DIALOG")
-  menu:SetPoint("TOPLEFT", classBtn, "BOTTOMLEFT", 0, -2)
-  menu:SetSize(120, (#CLASS_LIST + 1) * 22 + 2)
-  menu:Hide()
-  local function pick(class)
-    addClass = class
-    classBtn.text:SetText(class and (Spells.CLASS_NAMES[class] or class) or "Class: auto")
-    if class then Color(classBtn.text, classColorHex(class)) else Color(classBtn.text, COL.text) end
-    menu:Hide()
-  end
-  local entries = { false }
-  for _, c in ipairs(CLASS_LIST) do entries[#entries + 1] = c end
-  for i, c in ipairs(entries) do
-    local b = CreateFrame("Button", nil, menu)
-    b:SetSize(118, 22)
-    b:SetPoint("TOPLEFT", 1, -1 - (i - 1) * 22)
-    b.hl = Tex(b, COL.segOff); b.hl:SetAllPoints(); b.hl:Hide()
-    local t = Text(b, 12, c and classColorHex(c) or COL.text); t:SetPoint("LEFT", 10, 0)
-    t:SetText(c and (Spells.CLASS_NAMES[c] or c) or "Auto-detect")
-    b:SetScript("OnEnter", function(self) self.hl:Show() end)
-    b:SetScript("OnLeave", function(self) self.hl:Hide() end)
-    b:SetScript("OnClick", function() pick(c or nil) end)
-  end
-  classBtn:SetScript("OnClick", function() menu:SetShown(not menu:IsShown()) end)
-  p:SetScript("OnHide", function() menu:Hide() end)
+  add:SetPoint("RIGHT", addBtn, "LEFT", -8, 0)
 
   -- List
   local list = Box(p, COL.card, COL.line)
-  list:SetPoint("TOPLEFT", addRow, "BOTTOMLEFT", 0, -14)
-  list:SetPoint("BOTTOMRIGHT", 0, 0)
+  list:SetPoint("TOPLEFT", classLine, "BOTTOMLEFT", 0, -8)
+  list:SetPoint("RIGHT", p, "RIGHT")
+  list:SetPoint("BOTTOM", addLabel, "TOP", 0, 10)
   local head = CreateFrame("Frame", nil, list)
   head:SetPoint("TOPLEFT", 1, -1); head:SetPoint("TOPRIGHT", -1, -1); head:SetHeight(26)
   local hl = Tex(head, COL.line, "ARTWORK"); hl:SetHeight(1); hl:SetPoint("BOTTOMLEFT"); hl:SetPoint("BOTTOMRIGHT")
-  local COLS = { 10, 54, -212, -92 }  -- track, spell, cooldown (from right), in group (from right)
+  local COLS = { 8, 40, 84, -212 }  -- order, track, spell, cooldown (from right)
   local function headText(text, x, right)
     local t = Text(head, 10, COL.muted, right and "RIGHT" or "LEFT")
     t:SetText(text:upper())
     if right then t:SetPoint("RIGHT", -10, 0) else t:SetPoint("LEFT", x, 0) end
     return t
   end
-  headText("Track", COLS[1]); headText("Spell", COLS[2])
-  local cdHead = headText("Cooldown", 0); cdHead:ClearAllPoints(); cdHead:SetPoint("LEFT", head, "RIGHT", COLS[3], 0)
+  headText("Order", COLS[1]); headText("Show", COLS[2]); headText("Spell", COLS[3])
+  local cdHead = headText("Cooldown", 0); cdHead:ClearAllPoints(); cdHead:SetPoint("LEFT", head, "RIGHT", COLS[4], 0)
   headText("In group", 0, true)
 
   local scroll = CreateFrame("ScrollFrame", nil, list)
@@ -558,7 +566,7 @@ local function buildSpells(p)
   local content = CreateFrame("Frame", nil, scroll)
   content:SetSize(1, 1)
   scroll:SetScrollChild(content)
-  scroll:SetScript("OnSizeChanged", function(_, w) content:SetWidth(w) end)
+  scroll:SetScript("OnSizeChanged", function(self, w) content:SetWidth(w) end)
   local bar = Tex(list, COL.line2, "OVERLAY"); bar:SetWidth(3); bar:Hide()
   local function updateBar()
     local viewH, fullH = scroll:GetHeight(), content:GetHeight()
@@ -576,6 +584,13 @@ local function buildSpells(p)
     self:SetVerticalScroll(math.max(0, math.min(max, self:GetVerticalScroll() - d * 37)))
     updateBar()
   end)
+  local empty = Muted(list, "")
+  empty:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 12, -14)
+
+  local function move(r, d)
+    if Spells.Move(ns.db.spells, ns.Ctx(O.ctx), O.class, r.spell.key, d) then ns.ApplyFrames() end
+    O.Refresh()
+  end
 
   local rows = {}
   local ROW_H = 37
@@ -586,25 +601,34 @@ local function buildSpells(p)
     r:SetPoint("RIGHT", content, "RIGHT")
     r.bg = Tex(r, COL.onRow); r.bg:SetAllPoints()
     local line = Tex(r, COL.rowLine, "BORDER"); line:SetHeight(1); line:SetPoint("BOTTOMLEFT"); line:SetPoint("BOTTOMRIGHT")
-    r.toggle = Toggle(r, nil, function(on) ns.Ctx(O.ctx).spells[r.spell.key] = on or nil; ns.ApplyFrames(); O.Refresh() end)
-    r.toggle:SetPoint("LEFT", COLS[1], 0)
-    r.iconBorder = Box(r, COL.bg, COL.line2); r.iconBorder:SetSize(28, 28); r.iconBorder:SetPoint("LEFT", COLS[2], 0)
+    r.up = Button(r, "^", "ghost", 22, 15, function() move(r, -1) end)
+    r.up:SetPoint("TOPLEFT", COLS[1], -3)
+    Tip(r.up, "Move up: shown earlier")
+    r.down = Button(r, "v", "ghost", 22, 15, function() move(r, 1) end)
+    r.down:SetPoint("BOTTOMLEFT", COLS[1], 3)
+    Tip(r.down, "Move down: shown later")
+    r.toggle = Toggle(r, nil, function(on)
+      ns.Ctx(O.ctx).spells[r.spell.key] = on or nil
+      ns.ApplyFrames(); O.Refresh()
+    end)
+    r.toggle:SetPoint("LEFT", COLS[2], 0)
+    r.iconBorder = Box(r, COL.bg, COL.line2); r.iconBorder:SetSize(28, 28); r.iconBorder:SetPoint("LEFT", COLS[3], 0)
     r.icon = r.iconBorder:CreateTexture(nil, "ARTWORK")
     r.icon:SetPoint("TOPLEFT", 1, -1); r.icon:SetPoint("BOTTOMRIGHT", -1, 1)
     r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     r.name = Text(r, 12.5, COL.text); r.name:SetPoint("TOPLEFT", r.iconBorder, "TOPRIGHT", 10, -1)
-    r.class = Text(r, 11, COL.muted); r.class:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3)
+    r.tags = Text(r, 11, COL.muted); r.tags:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3)
     -- Cooldown cell: click to override.
     r.cd = CreateFrame("Button", nil, r)
     r.cd:SetSize(110, ROW_H - 6)
-    r.cd:SetPoint("LEFT", r, "RIGHT", COLS[3], 0)
+    r.cd:SetPoint("LEFT", r, "RIGHT", COLS[4], 0)
     r.cdText = Text(r.cd, 12.5, COL.text); r.cdText:SetPoint("LEFT")
     r.cdNote = Text(r.cd, 10, COL.muted); r.cdNote:SetPoint("LEFT", r.cdText, "RIGHT", 6, 0)
     r.cdEdit = Input(r, 64, 24, "sec", function(text)
       ns.Slash(("cd %s %s"):format(r.spell.key, tonumber(text) and text or "0"))
       O.Refresh()
     end)
-    r.cdEdit:SetPoint("LEFT", r, "RIGHT", COLS[3], 0)
+    r.cdEdit:SetPoint("LEFT", r, "RIGHT", COLS[4], 0)
     r.cdEdit:Hide()
     r.cdEdit:HookScript("OnEditFocusLost", function(self) self:Hide(); r.cd:Show() end)
     r.cd:SetScript("OnClick", function()
@@ -612,33 +636,55 @@ local function buildSpells(p)
       r.cdEdit:SetText(r.spell.cdOverride and tostring(r.spell.cdOverride) or "")
       r.cdEdit:SetFocus()
     end)
-    Tip(r.cd, "Click to set your own cooldown in seconds. Empty or 0 goes back to the default.")
+    Tip(r.cd, "Click to set your own cooldown in seconds. Empty or 0 goes back to the default. Applies to every profile.")
     r.group = Text(r, 12, COL.text, "RIGHT"); r.group:SetPoint("RIGHT", -10, 0)
     r.remove = Button(r, "x", "ghost", 20, 20, function()
       ns.Slash("remove " .. r.spell.key); O.Refresh()
     end)
     r.remove:SetPoint("RIGHT", -8, 0)
-    Tip(r.remove, "Remove this spell")
+    Tip(r.remove, "Remove this spell from every profile")
     return r
   end
 
   refreshers.spells = function()
     talentChk:Set(ns.db.talentCheck ~= false)
-    local list = Spells.Sorted(ns.db.spells)
-    for i, s in ipairs(list) do
+    if not O.class then O.class = O.DefaultClass() end
+    local setup = ns.Ctx(O.ctx)
+    for _, b in ipairs(classBtns) do
+      local n = 0
+      for _, s in pairs(ns.db.spells) do
+        if type(s) == "table" and s.class == b.class and Spells.IsShown(s, setup) then n = n + 1 end
+      end
+      b.badge:SetText(n > 0 and tostring(n) or "")
+      b:SetAlpha((classHasSpells(b.class) or b.class == O.class) and 1 or 0.45)
+      SetBox(b, COL.input, b.class == O.class and COL.gold or COL.line2)
+    end
+
+    local spells = Spells.ForClass(ns.db.spells, setup, O.class)
+    local shown = 0
+    for _, s in ipairs(spells) do if Spells.IsShown(s, setup) then shown = shown + 1 end end
+    local cname = Spells.CLASS_NAMES[O.class] or O.class
+    classLine:SetText(("|cff%s%s|r|cff%s · %d of %d shown in %s|r"):format(classColorHex(O.class), cname,
+      COL.muted, shown, #spells, O.ctx == "raid" and "Raid" or "Party"))
+    addLabel:SetText("Add a " .. cname .. " spell")
+    empty:SetText(("No %s spells yet. Add one below."):format(cname))
+    empty:SetShown(#spells == 0)
+
+    for i, s in ipairs(spells) do
       local r = rows[i] or newRow(i)
       rows[i] = r
       r.spell = s
-      local on = Spells.IsShown(s, ns.Ctx(O.ctx))
+      local on = Spells.IsShown(s, setup)
       r.bg:SetShown(on)
       r.toggle:Set(on)
+      r.up:SetAlpha(i > 1 and 1 or 0.3)
+      r.down:SetAlpha(i < #spells and 1 or 0.3)
       r.icon:SetTexture(Spells.IconOf(s))
       r.icon:SetDesaturated(not on)
       r.iconBorder:SetAlpha(on and 1 or 0.55)
       r.name:SetText(s.name or s.key)
       Color(r.name, on and COL.text or COL.offText)
-      local cname = Spells.CLASS_NAMES[s.class] or s.class or "?"
-      local tags = ""
+      local tags = {}
       if s.talent then
         local unk = 0
         if ns.Talents and ns.Talents.Enabled() then
@@ -646,10 +692,10 @@ local function buildSpells(p)
             if m.class == s.class and ns.Talents.Has(guid, s) == nil then unk = unk + 1 end
           end
         end
-        tags = tags .. (unk > 0 and (" · talent, %d unchecked"):format(unk) or " · talent")
+        tags[#tags + 1] = unk > 0 and ("talent, %d unchecked"):format(unk) or "talent"
       end
-      if not Spells.presets[s.key] then tags = tags .. " · custom" end
-      r.class:SetText(("|cff%s%s|r|cff%s%s|r"):format(on and classColorHex(s.class) or COL.muted, cname, COL.muted, tags))
+      if not Spells.presets[s.key] then tags[#tags + 1] = "custom" end
+      r.tags:SetText(table.concat(tags, " · "))
       r.cdText:SetText(fmtCD(Spells.Cooldown(s)))
       Color(r.cdText, on and COL.text or COL.offText)
       r.cdNote:SetText(Spells.CooldownSource(s))
@@ -662,8 +708,8 @@ local function buildSpells(p)
       r.group:SetPoint("RIGHT", custom and -34 or -10, 0)
       r:Show()
     end
-    for i = #list + 1, #rows do rows[i]:Hide() end
-    content:SetHeight(math.max(1, #list * ROW_H))
+    for i = #spells + 1, #rows do rows[i]:Hide() end
+    content:SetHeight(math.max(1, #spells * ROW_H))
     updateBar()
   end
 end
@@ -1103,6 +1149,7 @@ function ns.RegisterPanel()
   panel.name = "ForeverCDs"
   panel:SetScript("OnShow", function()
     O.ctx = ns.Profiles.GroupKind()
+    O.class = nil
     build(); O.Refresh()
   end)
   if Settings and Settings.RegisterCanvasLayoutCategory then

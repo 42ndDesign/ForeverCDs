@@ -17,7 +17,7 @@ read_globals = {
   "C_AddOns", "C_ChatInfo", "C_ClassTalents", "C_DamageMeter", "C_EventUtils",
   "C_RestrictedActions", "C_Secrets", "C_SpecializationInfo", "C_Spell",
   "C_Timer", "C_Traits", "C_UnitAuras",
-  "Ambiguate", "BackdropTemplateMixin", "CanInspect", "CheckInteractDistance",
+  "Ambiguate", "BackdropTemplateMixin", "CanInspect", "CheckInteractDistance", "CLASS_ICON_TCOORDS",
   "ClearInspectPlayer", "Constants", "CreateFrame", "CUSTOM_CLASS_COLORS",
   "DEFAULT_CHAT_FRAME", "Enum", "EnumerateFrames", "GameTooltip",
   "GetAddOnMetadata", "GetInspectSpecialization", "GetNumGroupMembers",
