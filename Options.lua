@@ -1,11 +1,12 @@
 -- ForeverCDs: options panel (Esc > Options > AddOns > ForeverCDs).
 -- Built from flat textures and font strings to match the Claude Design mockup:
--- a header, a tab rail (Spells, Window, Party frames, Alerts & sync) and one
+-- a header, a tab rail (Spells, Window, Frames, Alerts & sync, Profiles) and one
 -- page per tab. Every control writes through ns.setOpt or a slash command, so
 -- the panel and /fcds always agree.
 local ADDON, ns = ...
 local O = {}
 ns.Options = O
+O.ctx = "party"  -- setup the Spells, Window and Frames tabs edit
 
 local Spells, T, F, UI = ns.Spells, ns.Tracker, ns.Frames, ns.UI
 local WHITE = "Interface\\Buttons\\WHITE8X8"
@@ -343,8 +344,8 @@ local function fmtCD(sec)
 end
 
 local function opt(name) return ns.findOpt(name) end
-local function get(name) return ns.getOpt(opt(name)) end
-local function set(name, v) ns.setOpt(opt(name), v) end
+local function get(name) return ns.getOpt(opt(name), O.ctx) end
+local function set(name, v) ns.setOpt(opt(name), v, O.ctx) end
 
 ---------------------------------------------------------------------------
 -- Panel skeleton
@@ -356,7 +357,7 @@ local refreshers = {}
 local TABS = {
   { key = "spells",  label = "Spells" },
   { key = "window",  label = "Window" },
-  { key = "party",   label = "Party frames" },
+  { key = "party",   label = "Frames" },
   { key = "alerts",  label = "Alerts & sync" },
 }
 
@@ -391,18 +392,27 @@ local function buildHeader()
   sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
 
   O.lockBtn = Button(h, "Unlock window", "primary", 120, 30, function()
-    ns.Slash(ns.Ctx().layout.locked and "unlock" or "lock")
+    set("lock", not ns.Ctx(O.ctx).layout.locked)
   end)
   O.lockBtn:SetPoint("RIGHT", -20, 0)
   O.testBtn = Button(h, "Test mode", "secondary", 96, 30, function() UI.SetTest(not UI.test) end)
   O.testBtn:SetPoint("RIGHT", O.lockBtn, "LEFT", -12, 0)
   Tip(O.testBtn, "Shows simulated members so you can check layout solo.")
+  O.ctxSwitch = Segmented(h, { { "party", "Party" }, { "raid", "Raid" } }, 64, 30, function(v)
+    O.ctx = v; O.Refresh()
+  end)
+  O.ctxSwitch:SetPoint("RIGHT", O.testBtn, "LEFT", -12, 0)
+  O.ctxLabel = Muted(h, "Editing", 11)
+  O.ctxLabel:SetPoint("RIGHT", O.ctxSwitch, "LEFT", -8, 0)
   refreshers.header = function()
-    local locked = ns.Ctx().layout.locked
+    local locked = ns.Ctx(O.ctx).layout.locked
     O.lockBtn.text:SetText(locked and "Unlock window" or "Lock window")
     O.lockBtn:SetKind(locked and "primary" or "outline")
     O.testBtn.text:SetText(UI.test and "Stop test" or "Test mode")
     O.testBtn:SetKind(UI.test and "selected" or "secondary")
+    local setupTab = current == "spells" or current == "window" or current == "party"
+    O.ctxSwitch:SetShown(setupTab); O.ctxLabel:SetShown(setupTab)
+    O.ctxSwitch:Set(O.ctx)
   end
   return h
 end
@@ -576,7 +586,7 @@ local function buildSpells(p)
     r:SetPoint("RIGHT", content, "RIGHT")
     r.bg = Tex(r, COL.onRow); r.bg:SetAllPoints()
     local line = Tex(r, COL.rowLine, "BORDER"); line:SetHeight(1); line:SetPoint("BOTTOMLEFT"); line:SetPoint("BOTTOMRIGHT")
-    r.toggle = Toggle(r, nil, function(on) ns.Ctx().spells[r.spell.key] = on or nil; ns.ApplyFrames(); O.Refresh() end)
+    r.toggle = Toggle(r, nil, function(on) ns.Ctx(O.ctx).spells[r.spell.key] = on or nil; ns.ApplyFrames(); O.Refresh() end)
     r.toggle:SetPoint("LEFT", COLS[1], 0)
     r.iconBorder = Box(r, COL.bg, COL.line2); r.iconBorder:SetSize(28, 28); r.iconBorder:SetPoint("LEFT", COLS[2], 0)
     r.icon = r.iconBorder:CreateTexture(nil, "ARTWORK")
@@ -619,7 +629,7 @@ local function buildSpells(p)
       local r = rows[i] or newRow(i)
       rows[i] = r
       r.spell = s
-      local on = Spells.IsShown(s)
+      local on = Spells.IsShown(s, ns.Ctx(O.ctx))
       r.bg:SetShown(on)
       r.toggle:Set(on)
       r.icon:SetTexture(Spells.IconOf(s))
@@ -727,13 +737,15 @@ local function buildWindow(p)
   end
 
   refreshers.window = function()
-    local L = ns.Ctx().layout
+    local L = ns.Ctx(O.ctx).layout
+    sub:SetText(("Window for the %s setup. Changes show in the preview and on screen as you make them.")
+      :format(O.ctx == "raid" and "Raid" or "Party"))
     style:Set(L.style); grow:Set(L.grow)
     scale:Set(L.scale or 1); width:Set(L.width or 180); height:Set(L.rowHeight or 20)
     for _, b in ipairs(chips) do b:SetKind(get(b.opt) and "selected" or "off") end
     selfCheck:Set(get("self"))
 
-    local spell = ns.db.spells.innervate or Spells.Sorted(ns.db.spells)[1]
+    local spell = Spells.Ordered(ns.db.spells, ns.Ctx(O.ctx))[1] or ns.db.spells.innervate
     local rh = math.max(12, math.min(28, L.rowHeight or 20))
     local w = math.max(150, math.min(220, (L.width or 180)))
     hIcon:SetTexture(Spells.IconOf(spell)); hText:SetText(spell and spell.name or "")
@@ -769,6 +781,8 @@ local function buildParty(p)
   local mode = Segmented(p, { { "window", "In the window" }, { "frames", "On party frames" } }, 116, 28,
     function(v) set("partymode", v) end)
   mode:SetPoint("TOPRIGHT")
+  local raidNote = Muted(p, "Raids use the window for now. Attaching to raid frames is coming.")
+  raidNote:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -6)
 
   local left = CreateFrame("Frame", nil, p)
   left:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -16)
@@ -781,8 +795,8 @@ local function buildParty(p)
   local function stepper(name, label, unit)
     local o = opt(name)
     return Stepper(left, label, function(v) return v .. (unit or " px") end, function(d)
-      local v = (ns.getOpt(o) or 0) + d * o.step
-      ns.setOpt(o, math.max(o.min, math.min(o.max, v)))
+      local v = (ns.getOpt(o, O.ctx) or 0) + d * o.step
+      ns.setOpt(o, math.max(o.min, math.min(o.max, v)), O.ctx)
     end), name
   end
   local steps = {}
@@ -890,6 +904,11 @@ local function buildParty(p)
   end
 
   refreshers.party = function()
+    local raidSel = O.ctx == "raid"
+    h:SetText(raidSel and "In a raid" or "In a party, show cooldowns")
+    raidNote:SetShown(raidSel)
+    sub:SetShown(not raidSel); mode:SetShown(not raidSel); left:SetShown(not raidSel); right:SetShown(not raidSel)
+    if raidSel then return end
     local S = ns.Ctx("party"); local P = S.frames
     mode:Set(S.mode); pt:Set(P.point); rp:Set(P.relativePoint)
     for _, s in ipairs(steps) do s:Set(get(s.opt)) end
@@ -897,7 +916,7 @@ local function buildParty(p)
     pat:SetValue(P.framePattern or "")
 
     local icons = {}
-    for _, s in ipairs(UI.SortedSpells()) do if #icons < 3 then icons[#icons + 1] = s end end
+    for _, s in ipairs(Spells.Ordered(ns.db.spells, ns.Ctx("party"))) do if #icons < 3 then icons[#icons + 1] = s end end
     if #icons == 0 and ns.db.spells.innervate then icons[1] = ns.db.spells.innervate end
     for i, f in ipairs(mocks) do
       local show = (i > 1 or P.self) and #icons > 0
@@ -956,10 +975,12 @@ end
 
 local function buildAlerts(p)
   local h = Heading(p, "Alerts and sync"); h:SetPoint("TOPLEFT")
+  local scope = Muted(p, "Alerts are saved in this character's profile. Sharing and the debug log apply to every character.", 11)
+  scope:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -6)
 
   -- Ready alert
   local c1 = Card(p)
-  c1:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -12); c1:SetPoint("RIGHT")
+  c1:SetPoint("TOPLEFT", scope, "BOTTOMLEFT", 0, -12); c1:SetPoint("RIGHT")
   c1:SetHeight(130)
   local t1 = Toggle(c1, "Ready alert", function(v) set("readyalert", v) end); t1:SetPoint("TOPLEFT", 14, -16)
   local n1 = Text(c1, 13, COL.text); n1:SetPoint("TOPLEFT", t1, "TOPRIGHT", 12, 3); n1:SetText("When a cooldown is ready")
@@ -1009,11 +1030,6 @@ local function buildAlerts(p)
   c3:SetPoint("RIGHT", c2, "CENTER", -6, 0)
   c4:SetPoint("TOPLEFT", c3, "TOPRIGHT", 12, 0)
   c4:SetPoint("RIGHT", c2, "RIGHT")
-
-  local reset = Button(p, "Reset options (keeps your spells)", "ghost", 230, 28, function()
-    ns.ResetOptions(); O.Refresh()
-  end)
-  reset:SetPoint("BOTTOMRIGHT")
 
   refreshers.alerts = function()
     local A = ns.Profile().alerts
@@ -1085,7 +1101,10 @@ ns.RefreshPanel = O.Refresh
 function ns.RegisterPanel()
   panel = CreateFrame("Frame")
   panel.name = "ForeverCDs"
-  panel:SetScript("OnShow", function() build(); O.Refresh() end)
+  panel:SetScript("OnShow", function()
+    O.ctx = ns.Profiles.GroupKind()
+    build(); O.Refresh()
+  end)
   if Settings and Settings.RegisterCanvasLayoutCategory then
     category = Settings.RegisterCanvasLayoutCategory(panel, panel.name)
     Settings.RegisterAddOnCategory(category)
