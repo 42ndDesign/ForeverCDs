@@ -21,7 +21,7 @@ read_globals = {
   "ClearInspectPlayer", "Constants", "CreateFrame", "CUSTOM_CLASS_COLORS",
   "DEFAULT_CHAT_FRAME", "Enum", "EnumerateFrames", "GameTooltip",
   "GetAddOnMetadata", "GetInspectSpecialization", "GetNumGroupMembers",
-  "GetNumSubgroupMembers", "GetNumTalentTabs", "GetNumTalents",
+  "GetNumSubgroupMembers", "GetNumTalentTabs", "GetNumTalents", "GetRealmName",
   "GetSpecialization", "GetSpecializationInfo", "GetSpecializationInfoByID",
   "GetSpellBaseCooldown", "GetSpellInfo", "GetSpellTexture", "GetTalentInfo",
   "GetTalentTabInfo", "GetTime", "InCombatLockdown", "InspectFrame",

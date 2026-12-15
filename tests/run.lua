@@ -39,6 +39,7 @@ function GetNumGroupMembers() local n = 0; for k in pairs(units) do if k:match("
 function GetNumSubgroupMembers() local n = 0; for k in pairs(units) do if k:match("^party") then n = n + 1 end end; return n end
 function UnitGUID(u) return units[u] and units[u].guid end
 function UnitName(u) return units[u] and units[u].name end
+function GetRealmName() return "Realm" end
 function UnitClass(u) local x = units[u]; if x then return x.class, x.class end end
 function UnitLevel(u) return units[u] and units[u].level or 0 end
 function UnitIsConnected(u) return units[u] and not units[u].offline end
@@ -68,12 +69,22 @@ C_DamageMeter = {
 }
 
 local ns = {}
-for _, f in ipairs({ "Util.lua", "Spells.lua", "Tracker.lua", "Talents.lua", "Sync.lua" }) do
+for _, f in ipairs({ "Util.lua", "Spells.lua", "Profiles.lua", "Tracker.lua", "Talents.lua", "Sync.lua" }) do
   local chunk = assert(loadfile(f))
   chunk("ForeverCDs", ns)
 end
 ns.Print = function() end
 local T, Spells = ns.Tracker, ns.Spells
+local Pr = ns.Profiles
+
+-- A v3 DB with presets and an initialised profile for this character.
+local function profileDB(char)
+  local db = { version = 3, spells = {}, sync = true }
+  Spells.FillPresets(db.spells)
+  Pr.Init(db, char or "Me - Realm")
+  ns.db = db
+  return db
+end
 
 local function freshDB()
   ns.db = { spells = {}, show = { self = true }, sync = true }
@@ -917,6 +928,102 @@ test("debug: hidden casts are checked again after combat", function()
   local last = ns.db.debugLog[#ns.db.debugLog]
   assert(last:find("hidden cast by Light", 1, true) and last:find("still secret", 1, true), last)
   ns.debug = false
+end)
+
+---------------------------------------------------------------------------
+-- Profiles
+---------------------------------------------------------------------------
+local function v2DB()
+  local db = {
+    version = 2, sync = true, spells = {},
+    layout = { point = "TOPLEFT", x = 100, y = 500, scale = 1.2, width = 200, rowHeight = 22, style = "icons", grow = "up", locked = true, ui = true },
+    party = { mode = "frames", point = "BOTTOM", relativePoint = "TOP", x = 0, y = 2, size = 24, spacing = 3, grow = "left", timerText = false, self = false, framePattern = "Foo%d" },
+    show = { solo = true, party = true, raid = false, self = false },
+    alerts = { ready = true, readySound = false, cast = true, players = { leaf = true } },
+  }
+  Spells.FillPresets(db.spells)
+  for _, s in pairs(db.spells) do s.enabled = false end
+  db.spells.innervate.enabled = true
+  db.spells.rebirth.enabled = true
+  return db
+end
+
+test("migration: v2 settings become the Default profile", function()
+  local db = v2DB()
+  Pr.Migrate(db)
+  eq(db.version, 3)
+  local d = db.profiles.Default
+  eq(d.showSolo, true)
+  eq(d.alerts.cast, true); eq(d.alerts.players.leaf, true)
+  for _, k in ipairs({ "party", "raid" }) do
+    local s = d[k]
+    eq(s.spells.innervate, true, k); eq(s.spells.rebirth, true, k); eq(s.spells.fearward, nil, k)
+    eq(s.layout.point, "TOPLEFT", k); eq(s.layout.width, 200, k); eq(s.layout.ui, true, k)
+    eq(s.frames.point, "BOTTOM", k); eq(s.frames.framePattern, "Foo%d", k); eq(s.frames.mode, nil, k)
+    eq(s.self, false, k)
+  end
+  eq(d.party.show, true); eq(d.raid.show, false)
+  eq(d.party.mode, "frames"); eq(d.raid.mode, "window")
+  eq(db.spells.innervate.enabled, nil); eq(db.spells.fearward.enabled, nil)
+  eq(db.layout, nil); eq(db.party, nil); eq(db.show, nil); eq(db.alerts, nil)
+  d.party.layout.x = 1
+  eq(d.raid.layout.x, 100, "setups are copies")
+end)
+
+test("migration: runs once", function()
+  local db = v2DB()
+  Pr.Migrate(db)
+  db.profiles.Default.party.spells.tranquility = true
+  Pr.Migrate(db)
+  eq(db.profiles.Default.party.spells.tranquility, true)
+end)
+
+test("profiles: a new character gets a copy of Default", function()
+  local db = v2DB()
+  Pr.Migrate(db)
+  Pr.Init(db, "Alt - Realm")
+  eq(db.profileKeys["Alt - Realm"], "Alt - Realm")
+  eq(Pr.name, "Alt - Realm")
+  local alt = db.profiles["Alt - Realm"]
+  eq(alt.party.spells.rebirth, true)
+  alt.party.spells.rebirth = nil
+  eq(db.profiles.Default.party.spells.rebirth, true, "copy, not shared")
+end)
+
+test("profiles: a known character keeps its profile", function()
+  local db = v2DB()
+  Pr.Migrate(db)
+  db.profileKeys["Main - Realm"] = "Default"
+  Pr.Init(db, "Main - Realm")
+  eq(Pr.name, "Default")
+  eq(db.profiles["Main - Realm"], nil)
+end)
+
+test("profiles: a fresh install gets defaults", function()
+  local db = { version = 3, spells = {} }
+  Spells.FillPresets(db.spells)
+  Pr.Init(db, "New - Realm")
+  local p = db.profiles["New - Realm"]
+  eq(p.party.spells.innervate, true); eq(p.raid.spells.innervate, true); eq(p.party.spells.rebirth, nil)
+  eq(p.party.mode, "window"); eq(p.raid.layout.width, 180); eq(p.party.frames.grow, "right")
+  eq(type(db.profiles.Default), "table")
+end)
+
+test("profiles: unreadable character name uses Default, no mapping", function()
+  local saved = units
+  units = {}
+  local db = { version = 3, spells = {} }
+  Pr.Init(db)
+  units = saved
+  eq(Pr.name, "Default"); eq(Pr.key, nil); eq(next(db.profileKeys), nil)
+end)
+
+test("profiles: Ctx picks raid in a raid, party otherwise", function()
+  profileDB()
+  local p = ns.Profile()
+  raid = false; eq(ns.Ctx(), p.party)
+  raid = true; eq(ns.Ctx(), p.raid); eq(ns.Ctx("party"), p.party)
+  raid = false
 end)
 
 print(("%d passed, %d failed"):format(passed, failed))

@@ -11,6 +11,7 @@
 
 Util.lua
 Spells.lua
+Profiles.lua
 Tracker.lua
 Talents.lua
 Sync.lua
