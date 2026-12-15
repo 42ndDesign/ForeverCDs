@@ -1,6 +1,6 @@
 <!-- Paste into the CurseForge project's Description (Markdown). Update it with each release that adds or changes a feature. -->
 
-**Summary:** Tracks your party and raid's cooldowns: Innervate, Rebirth, Lay on Hands, Power Infusion or any spell you add. Group members who also run it share their cooldowns, so you see them even in combat.
+**Summary:** Tracks your party and raid's cooldowns: Innervate, Rebirth, Lay on Hands, Power Infusion or any spell you add, with separate party and raid setups. Group members who also run it share their cooldowns, so you see them even in combat.
 
 ---
 
@@ -32,6 +32,7 @@ Forever hides other players' spells from addons during combat, and that's when b
 
 - **Cooldown window.** A movable list, ready first, then by time left. Bars or icons only, growing up or down, with adjustable scale, row width and row height. You choose whether it shows solo, in a party, in a raid, and whether it includes you.
 - **Party frames.** Small icons on each party member's unit frame, with timer text. Works with Blizzard frames, ForeverUnitFrames, ElvUI, Shadowed UF, Cell and Grid2, and finds most other unit-frame addons on its own. The options panel lists the frame it found for each member. A member without a frame shows in the window instead. Raids always use the window.
+- **Party and raid setups.** Each character has a profile with one setup for parties and one for raids: which spells show, in what order, and where the window sits and how it looks. Frame mode belongs to the party setup. Keep raids to the big cooldowns and show more in a 5-man. Spells are set up one class at a time, and the arrows put the ones you care about first.
 
 ## Alerts
 
@@ -40,7 +41,7 @@ Forever hides other players' spells from addons during combat, and that's when b
 
 ## Options
 
-Type `/fcds`, or go to Esc → Options → AddOns → ForeverCDs. The panel has tabs for Spells, Window, Party frames, and Alerts & sync. The Window and Party frames tabs show a live preview as you change settings.
+Type `/fcds`, or go to Esc → Options → AddOns → ForeverCDs. The panel has tabs for Spells, Window, Frames, Alerts & sync, and Profiles. A Party / Raid switch picks which setup the Spells and Window tabs edit; the Frames tab always edits the Party setup. The Window and Frames tabs show a live preview as you change settings.
 
 | Command | Effect |
 |---|---|
@@ -50,6 +51,7 @@ Type `/fcds`, or go to Esc → Options → AddOns → ForeverCDs. The panel has 
 | `/fcds remove <spell>` | Stop tracking a spell |
 | `/fcds cd <spell> <seconds>` | Set your own cooldown length (`0` goes back to the default) |
 | `/fcds party window` / `frames` | Show party cooldowns in the window or on party frames |
+| `/fcds profile [name]` | List profiles, or switch this character to one |
 | `/fcds sync status` | Which group members run ForeverCDs |
 | `/fcds lock` / `unlock` | Lock or unlock the window |
 | `/fcds debug` | Log every group cast, for bug reports |

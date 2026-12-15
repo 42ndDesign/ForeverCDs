@@ -1,5 +1,14 @@
 # ForeverCDs
 
+## Unreleased
+
+- **Profiles.** Each character has its own profile, and a profile can be shared between characters. Switch, create, copy, reset or delete profiles on the new Profiles tab or with `/fcds profile`. Your current settings become the "Default" profile, and every character starts with a copy of it.
+- **Separate Party and Raid setups.** Each profile has one setup for parties and one for raids: which spells are shown, their order, and the window's position and look. Frame mode belongs to the Party setup, and the Frames tab and frame commands (`/fcds anchor`, `/fcds frames`) always edit it, even in a raid. Use a short list in raids and a detailed one in parties. A spell shown in only one of them is still tracked in both, so nothing is lost when the group changes.
+- **Spells by class, in your order.** The Spells tab now shows one class at a time. Use the arrows to put the spells that matter most first: first is the leftmost icon on party frames and the top of the window.
+- `/fcds add` adds a spell to the setup for your current group type; `/fcds remove` removes a custom spell from every setup.
+- `/fcds reset` resets the active profile (including which spells are shown), sharing, and talent-check and talent data. The spell catalog and other profiles are kept. The Alerts tab's reset button is gone.
+- The Party frames tab is now called Frames. In a raid it shows a notice instead of its controls.
+
 ## v0.2.1-beta
 
 - For group members without ForeverCDs: when a fight ends, their buffs are read again, and Blizzard's damage meter is checked for tracked spells in their healing and damage. Soulstone, Fear Ward and Divine Intervention are caught while the buff is up, and Lay on Hands and Tranquility from the meter. A meter hit starts the timer at the end of the fight, so it may run a little long but never shows ready too early.

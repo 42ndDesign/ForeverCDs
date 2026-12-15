@@ -15,6 +15,7 @@ paladins to install it.
 - If it hasn't seen a cooldown start, it says so: those show as *assumed ready* with a `?` mark, never as plain "Ready".
 - Default list is Innervate only. Presets you can turn on: Rebirth, Tranquility, Mana Tide Totem, Blessing of Protection, Lay on Hands, Divine Intervention, Fear Ward, Power Infusion, Soulstone Resurrection. Add any other spell with `/fcds add`.
 - **Window mode** (a movable list), or in a party, **frame mode**: small icons attached to each member's party frame. Works with Blizzard party frames, ForeverUnitFrames, ElvUI, Shadowed UF, Cell, Grid2, and most other unit-frame addons. Raids always use the window.
+- **Profiles with party and raid setups.** Each character uses a profile; each profile has a Party setup and a Raid setup with its own spells, spell order and window position and look. Frame mode settings belong to the Party setup. Spells are set up one class at a time, in the order you choose.
 - Running cooldowns survive `/reload` and relog.
 - Optional ready and cast alerts.
 
@@ -32,16 +33,17 @@ paladins to install it.
 | Command | Effect |
 |---|---|
 | `/fcds` | Open the options panel, or print help if the panel is unavailable |
-| `/fcds add <spell> [CLASS]` | Track a spell, e.g. `/fcds add Innervate DRUID` |
-| `/fcds remove <spell>` | Stop tracking a spell |
-| `/fcds list` | Tracked spells with their IDs and cooldowns |
+| `/fcds add <spell> [CLASS]` | Track a spell and show it in the current group type's setup, e.g. `/fcds add Innervate DRUID` |
+| `/fcds remove <spell>` | Stop tracking a custom spell, in every setup |
+| `/fcds list` | Tracked spells with their IDs, cooldowns, and whether each is on for party and raid |
 | `/fcds cd <spell> <seconds>` | Override a cooldown length (`0` clears the override) |
 | `/fcds party window` / `frames` | Party display mode; raids always use the window |
-| `/fcds anchor <point> <relativePoint> <x> <y>` | Frame-mode anchor, e.g. `LEFT RIGHT 4 0` |
+| `/fcds anchor <point> <relativePoint> <x> <y>` | Frame-mode anchor (Party setup), e.g. `LEFT RIGHT 4 0` |
 | `/fcds frames <pattern>` / `clear` | Custom unit-frame name pattern, e.g. `ElvUF_PartyGroup1UnitButton%d` |
 | `/fcds lock` / `unlock` | Lock or unlock the window |
 | `/fcds test` | Toggle test mode with simulated members and timers |
-| `/fcds reset` | Reset position, options, talent results and the alert player list; keep the spell list |
+| `/fcds reset` | Reset this character's active profile (including which spells are shown), sharing and talent results; keep the spell catalog and other profiles |
+| `/fcds profile [name]` | List profiles, or switch this character to one (created if new) |
 | `/fcds sync on` / `off` | Share cooldowns with other ForeverCDs users (on by default) |
 | `/fcds sync status` | Which group members run ForeverCDs, and when each was last heard from |
 | `/fcds debug` / `debug clear` | Log every cast event and sync message, saved to SavedVariables on `/reload`; `clear` empties the log |

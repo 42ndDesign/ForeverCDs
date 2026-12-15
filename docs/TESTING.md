@@ -20,3 +20,11 @@ Turn on Lua errors (`/console scriptErrors 1`) or use BugSack. Every test below 
 - Frame mode: `/fcds party frames`, then `/fcds test` solo: test icons attach to your player frame. In a party they attach to each frame. Try `/fcds anchor LEFT RIGHT 4 0` and `/fcds anchor BOTTOM TOP 0 2`.
 - With ForeverUnitFrames, Blizzard frames, and any other unit-frame addon: icons sit on the right frames and follow them when moved. If one isn't found, you get one chat notice and that member shows in the window instead.
 - Join a raid: the window takes over. Back to a party: frame mode returns.
+
+## Profiles and setups
+
+1. **Upgrade.** On an install from v0.2.x: after login, `/fcds list` shows the same spells on for party and raid as before, the window is where it was, and frame mode (if used) is unchanged. `/fcds profile` lists `Default` and `<Name> - <Realm>`, with the character's own marked `*`.
+2. **Party to raid.** In the options panel, give the Raid setup a different window position (switch to Raid, unlock, drag) and fewer spells. Join a party, then convert to raid: the window moves to the raid position and shows only the raid spells. Back to a party: it moves back.
+3. **Order.** On the Spells tab, pick Paladin and move Lay on Hands to the top. In frame mode, each paladin's strip shows Lay on Hands leftmost; in the window, Lay on Hands is the first paladin section.
+4. **New alt.** Log in on a character that never ran ForeverCDs: it gets its own profile, a copy of Default. Switching it to another profile on the Profiles tab applies at once.
+5. **Profile tools.** Party to Raid, Reset and Delete each ask for confirmation and do what they say. Deleting a profile another character uses moves that character to Default on its next login.
