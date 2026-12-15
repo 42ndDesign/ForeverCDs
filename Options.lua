@@ -359,6 +359,7 @@ local TABS = {
   { key = "window",  label = "Window" },
   { key = "party",   label = "Frames" },
   { key = "alerts",  label = "Alerts & sync" },
+  { key = "profiles", label = "Profiles" },
 }
 
 local function selectTab(key)
@@ -1019,6 +1020,13 @@ local function ChatLine(parent, text)
   return b
 end
 
+-- Widgets shared with OptionsProfiles.lua.
+O.ui = {
+  COL = COL, rgb = rgb, Tex = Tex, SetBox = SetBox, Box = Box, Text = Text, Color = Color, Tip = Tip,
+  Button = Button, Toggle = Toggle, Check = Check, Segmented = Segmented, Input = Input,
+  Heading = Heading, Muted = Muted, SmallLabel = SmallLabel, Card = Card,
+}
+
 local function buildAlerts(p)
   local h = Heading(p, "Alerts and sync"); h:SetPoint("TOPLEFT")
   local scope = Muted(p, "Alerts are saved in this character's profile. Sharing and the debug log apply to every character.", 11)
@@ -1127,6 +1135,7 @@ local function build()
   buildWindow(newPage(rail, "window"))
   buildParty(newPage(rail, "party"))
   buildAlerts(newPage(rail, "alerts"))
+  O.BuildProfiles(newPage(rail, "profiles"), refreshers)
   -- Keep live bits (group counts, frames found) current while open.
   local acc = 0
   root:SetScript("OnUpdate", function(_, dt)

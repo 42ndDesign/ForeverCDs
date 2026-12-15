@@ -9,6 +9,7 @@ globals = {
   "SlashCmdList",
   "SLASH_FOREVERCDS1",
   "SLASH_FOREVERCDS2",
+  "StaticPopupDialogs",
 }
 
 -- WoW API the addon reads. Add new API calls here; an unknown global fails CI,
@@ -28,10 +29,10 @@ read_globals = {
   "InterfaceOptions_AddCategory", "InterfaceOptionsFrame_OpenToCategory",
   "IsInGroup", "IsInRaid", "IsPlayerSpell", "IsShiftKeyDown", "IsSpellKnown",
   "LE_PARTY_CATEGORY_HOME", "LE_PARTY_CATEGORY_INSTANCE", "NotifyInspect",
-  "PlaySound", "RAID_CLASS_COLORS", "Settings", "SOUNDKIT", "STANDARD_TEXT_FONT",
+  "PlaySound", "RAID_CLASS_COLORS", "Settings", "SOUNDKIT", "STANDARD_TEXT_FONT", "StaticPopup_Show",
   "UIParent", "UnitAffectingCombat", "UnitClass", "UnitGUID", "UnitIsConnected",
   "UnitIsDeadOrGhost", "UnitIsPlayer", "UnitIsUnit", "UnitLevel", "UnitName",
-  "date", "issecretvalue",
+  "date", "issecretvalue", "YES", "NO",
   -- Util.lua falls back to table.unpack (Lua 5.2+) when unpack is missing.
   table = { fields = { "unpack" } },
 }

@@ -19,3 +19,4 @@ UI.lua
 Frames.lua
 Config.lua
 Options.lua
+OptionsProfiles.lua
