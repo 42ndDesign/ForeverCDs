@@ -1,5 +1,10 @@
 # ForeverCDs
 
+## v0.4.1
+
+- First release without the beta label.
+- Internal code-quality pass: the code is now type-checked against the WoW API. Nothing changes in game.
+
 ## v0.4.0-beta
 
 - **One spell list, in your order.** The Spells tab lists every spell at once instead of one class at a time. Shown spells sit on top in the order you set: drag one by its grip, or use the arrows (shift-click: top or bottom). The order is no longer grouped by class, so Lay on Hands can come before Innervate in the window. Hidden spells fold away below a "Not shown" line, by class; a spell you turn on joins the end of the list. Party and Raid keep separate orders, and your current order carries over.
