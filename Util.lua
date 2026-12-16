@@ -4,6 +4,8 @@
 local ADDON, ns = ...
 ns.ADDON = ADDON or "ForeverCDs"
 
+-- table.unpack: for Lua 5.2+ outside the client; LuaLS checks against 5.1, where it doesn't exist.
+---@diagnostic disable-next-line: undefined-field
 local select, type, pcall, unpack = select, type, pcall, unpack or table.unpack
 
 -- True when v is a secret value (only on clients that have issecretvalue).
@@ -40,11 +42,14 @@ function ns.field(tbl, key, t)
   return ns.plain(v, t)
 end
 
+-- os.*: the offline tests' fallback; the client has no os table.
 function ns.Now()
+  ---@diagnostic disable-next-line: undefined-global
   return (GetTime and GetTime()) or os.clock()
 end
 
 function ns.Wall()
+  ---@diagnostic disable-next-line: undefined-global
   return (time and time()) or os.time()
 end
 
