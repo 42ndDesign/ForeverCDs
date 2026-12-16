@@ -11,6 +11,8 @@ Spells.presets = {
   rebirth            = { name = "Rebirth",                class = "DRUID",   ids = { 20484, 20739, 20742, 20747, 20748 },       cd = 1800, minLevel = 20 },
   tranquility        = { name = "Tranquility",            class = "DRUID",   ids = { 740, 8918, 9862, 9863 },                   cd = 300,  minLevel = 30 },
   manatidetotem      = { name = "Mana Tide Totem",        class = "SHAMAN",  ids = { 16190, 17354, 17359 },                     cd = 300,  minLevel = 40, talent = true },
+  -- 20608 is the spellbook passive that carries the cooldown; 21169 is the resurrection itself.
+  reincarnation      = { name = "Reincarnation",          class = "SHAMAN",  ids = { 20608, 21169 },                            cd = 3600, minLevel = 30 },
   blessingofprotection = { name = "Blessing of Protection", class = "PALADIN", ids = { 1022, 5599, 10278 },                   cd = 300,  minLevel = 10 },
   layonhands         = { name = "Lay on Hands",           class = "PALADIN", ids = { 633, 2800, 10310 },                        cd = 3600, minLevel = 10 },
   divineintervention = { name = "Divine Intervention",    class = "PALADIN", ids = { 19752 },                                   cd = 3600, minLevel = 30 },
@@ -21,7 +23,7 @@ Spells.presets = {
 
 -- Display order in the options panel; custom spells follow, by name.
 Spells.ORDER = {
-  "innervate", "rebirth", "tranquility", "manatidetotem", "blessingofprotection",
+  "innervate", "rebirth", "tranquility", "manatidetotem", "reincarnation", "blessingofprotection",
   "layonhands", "divineintervention", "fearward", "powerinfusion", "soulstoneresurrection",
 }
 
@@ -56,6 +58,14 @@ function Spells.FillPresets(spells)
     elseif type(s) == "table" then
       for k, v in pairs(p) do
         if s[k] == nil and not CATALOG_SKIP[k] then s[k] = copy(v) end
+      end
+      -- A spell added by hand before it became a preset keeps its IDs and gains the preset's.
+      if type(s.ids) == "table" then
+        for _, id in ipairs(p.ids) do
+          local has = false
+          for _, v in ipairs(s.ids) do if v == id then has = true end end
+          if not has then s.ids[#s.ids + 1] = id end
+        end
       end
     end
   end
@@ -206,11 +216,14 @@ function Spells.Sorted(spells)
   return list
 end
 
--- Class order of the options rail and of window sections.
+-- Class order for spells the saved order doesn't list, and for the panel's
+-- "Not shown" list.
 Spells.CLASS_ORDER = { "DRUID", "PALADIN", "PRIEST", "SHAMAN", "WARLOCK", "MAGE", "HUNTER", "ROGUE", "WARRIOR" }
 
 local PRESET_RANK = {}
 for i, key in ipairs(Spells.ORDER) do PRESET_RANK[key] = i end
+local CLASS_RANK = {}
+for i, c in ipairs(Spells.CLASS_ORDER) do CLASS_RANK[c] = i end
 
 local function byDefault(a, b)
   local ra, rb = PRESET_RANK[a.key] or 1000, PRESET_RANK[b.key] or 1000
@@ -218,6 +231,14 @@ local function byDefault(a, b)
   local an, bn = a.name or a.key, b.name or b.key
   if an ~= bn then return an < bn end
   return a.key < b.key
+end
+
+-- By class (CLASS_ORDER, then other classes by name), then preset order, then name.
+function Spells.ByClass(a, b)
+  local ca, cb = CLASS_RANK[a.class] or 100, CLASS_RANK[b.class] or 100
+  if ca ~= cb then return ca < cb end
+  if a.class ~= b.class then return tostring(a.class) < tostring(b.class) end
+  return byDefault(a, b)
 end
 
 -- Shown: on in this setup (default: the current group type's).
@@ -233,56 +254,140 @@ function Spells.IsTracked(spell)
   return (p.party.spells[spell.key] or p.raid.spells[spell.key]) == true
 end
 
--- Every catalog spell of one class, in this setup's priority order.
-function Spells.ForClass(spells, setup, class)
-  local list, seen = {}, {}
-  local order = type(setup.order) == "table" and setup.order[class] or nil
-  for _, key in ipairs(order or {}) do
-    local s = spells[key]
-    if type(s) == "table" and s.class == class and not seen[key] then
-      list[#list + 1] = s; seen[key] = true
+-- True for a v0.3 order saved per class ({ DRUID = { keys } }) instead of one list.
+function Spells.IsClassOrder(order)
+  return type(order) == "table" and order[1] == nil and next(order) ~= nil
+end
+
+-- One list of keys from a v0.3 per-class order that gives the same window:
+-- classes in CLASS_ORDER, each in its saved order, then its unlisted spells.
+function Spells.Flatten(spells, byClass)
+  local all = {}
+  for _, s in pairs(spells) do if type(s) == "table" then all[#all + 1] = s end end
+  table.sort(all, Spells.ByClass)
+  local keys, seen, done = {}, {}, {}
+  for _, first in ipairs(all) do
+    local c = first.class
+    if not done[c or false] then
+      done[c or false] = true
+      local listed = type(byClass) == "table" and c and byClass[c]
+      for _, key in ipairs(type(listed) == "table" and listed or {}) do
+        local s = spells[key]
+        if type(s) == "table" and s.class == c and not seen[key] then keys[#keys + 1] = key; seen[key] = true end
+      end
+      for _, s in ipairs(all) do
+        if s.class == c and not seen[s.key] then keys[#keys + 1] = s.key; seen[s.key] = true end
+      end
     end
+  end
+  return keys
+end
+
+-- Every catalog spell in this setup's order: the saved list first, then any
+-- spell it doesn't list, by class.
+function Spells.All(spells, setup)
+  local order = type(setup) == "table" and setup.order or nil
+  if Spells.IsClassOrder(order) then order = Spells.Flatten(spells, order) end
+  local list, seen = {}, {}
+  for _, key in ipairs(type(order) == "table" and order or {}) do
+    local s = spells[key]
+    if type(s) == "table" and not seen[key] then list[#list + 1] = s; seen[key] = true end
   end
   local rest = {}
   for key, s in pairs(spells) do
-    if type(s) == "table" and s.class == class and not seen[key] then rest[#rest + 1] = s end
+    if type(s) == "table" and not seen[key] then rest[#rest + 1] = s end
   end
-  table.sort(rest, byDefault)
+  table.sort(rest, Spells.ByClass)
   for _, s in ipairs(rest) do list[#list + 1] = s end
   return list
 end
 
--- Shown spells of a setup: classes in rail order, each in its priority order.
+-- Shown spells of a setup, in its order: the window top to bottom, and party
+-- strips left to right (each strip keeps only its member's class).
 function Spells.Ordered(spells, setup)
-  local classes, seen = {}, {}
-  for _, c in ipairs(Spells.CLASS_ORDER) do classes[#classes + 1] = c; seen[c] = true end
-  local extra = {}
-  for _, s in pairs(spells) do
-    if type(s) == "table" and s.class and not seen[s.class] then extra[#extra + 1] = s.class; seen[s.class] = true end
-  end
-  table.sort(extra)
-  for _, c in ipairs(extra) do classes[#classes + 1] = c end
   local out = {}
-  for _, c in ipairs(classes) do
-    for _, s in ipairs(Spells.ForClass(spells, setup, c)) do
-      if Spells.IsShown(s, setup) then out[#out + 1] = s end
-    end
+  for _, s in ipairs(Spells.All(spells, setup)) do
+    if Spells.IsShown(s, setup) then out[#out + 1] = s end
   end
   return out
 end
 
--- Move a spell up (delta -1) or down (+1) within its class. Saves the full order.
-function Spells.Move(spells, setup, class, key, delta)
-  local list = Spells.ForClass(spells, setup, class)
-  local i
-  for n, s in ipairs(list) do if s.key == key then i = n end end
-  local j = i and i + delta
-  if not j or j < 1 or j > #list then return false end
-  list[i], list[j] = list[j], list[i]
+-- Every catalog spell of one class, in this setup's order.
+function Spells.ForClass(spells, setup, class)
+  local out = {}
+  for _, s in ipairs(Spells.All(spells, setup)) do
+    if s.class == class then out[#out + 1] = s end
+  end
+  return out
+end
+
+local function save(setup, list)
   local keys = {}
-  for n, s in ipairs(list) do keys[n] = s.key end
-  if type(setup.order) ~= "table" then setup.order = {} end
-  setup.order[class] = keys
+  for i, s in ipairs(list) do keys[i] = s.key end
+  setup.order = keys
+end
+
+local function indexOf(list, key)
+  for i, s in ipairs(list) do if s.key == key then return i end end
+end
+
+-- Move a shown spell up (delta -1) or down (+1) past the next shown spell.
+function Spells.Move(spells, setup, key, delta)
+  local list = Spells.All(spells, setup)
+  local shown, at = {}, nil
+  for i, s in ipairs(list) do
+    if Spells.IsShown(s, setup) then
+      shown[#shown + 1] = i
+      if s.key == key then at = #shown end
+    end
+  end
+  local to = at and at + delta
+  if not to or to < 1 or to > #shown then return false end
+  local i, j = shown[at], shown[to]
+  list[i], list[j] = list[j], list[i]
+  save(setup, list)
+  return true
+end
+
+-- Put a shown spell at position pos (1 = top) among the shown spells; a pos
+-- past the end puts it last. Used by dragging.
+function Spells.Place(spells, setup, key, pos)
+  local list = Spells.All(spells, setup)
+  local from = indexOf(list, key)
+  if not from or not Spells.IsShown(list[from], setup) then return false end
+  local s = table.remove(list, from)
+  local shown = {}
+  for i, x in ipairs(list) do if Spells.IsShown(x, setup) then shown[#shown + 1] = i end end
+  local to
+  if pos < 1 then pos = 1 end
+  if pos > #shown then to = (shown[#shown] or 0) + 1 else to = shown[pos] end
+  if to == from then return false end
+  table.insert(list, to, s)
+  save(setup, list)
+  return true
+end
+
+-- Move a shown spell to the top or bottom ("top" | "bottom") of the shown spells.
+function Spells.MoveTo(spells, setup, key, where)
+  return Spells.Place(spells, setup, key, where == "top" and 1 or math.huge)
+end
+
+-- Turn a spell on or off in a setup. Turning one on puts it after the last shown spell.
+function Spells.Show(spells, setup, key, on)
+  if type(setup) ~= "table" then return false end
+  if type(setup.spells) ~= "table" then setup.spells = {} end
+  if not on then setup.spells[key] = nil; return true end
+  if setup.spells[key] then return false end
+  local list = Spells.All(spells, setup)
+  local from = indexOf(list, key)
+  if from then
+    local s = table.remove(list, from)
+    local last = 0
+    for i, x in ipairs(list) do if Spells.IsShown(x, setup) then last = i end end
+    table.insert(list, last + 1, s)
+    save(setup, list)
+  end
+  setup.spells[key] = true
   return true
 end
 

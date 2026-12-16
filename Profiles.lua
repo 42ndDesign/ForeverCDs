@@ -56,6 +56,23 @@ function P.CharKey()
   return name .. " - " .. realm
 end
 
+-- Retry the character key when it couldn't be read at login. Adopts the
+-- character's own profile (made from Default if new), or keeps a profile picked
+-- meanwhile. Returns true when the key was found now.
+function P.Resolve()
+  if P.key or not ns.db then return false end
+  local key = P.CharKey()
+  if not key then return false end
+  local picked = P.name
+  if type(picked) == "string" and picked ~= P.DEFAULT and ns.db.profiles[picked] then
+    if type(ns.db.profileKeys) ~= "table" then ns.db.profileKeys = {} end
+    ns.db.profileKeys[key] = picked
+  end
+  P.Init(ns.db, key)
+  P.Changed()
+  return true
+end
+
 function P.GroupKind()
   return ns.plain(ns.safe(IsInRaid), "boolean") and "raid" or "party"
 end
@@ -115,7 +132,7 @@ end
 -- Replace a setup, or a table inside a profile, that has the wrong type (a hand
 -- edit or a bad SavedVariables write) with its default. fill() then adds fields.
 local SETUP_TABLES = { "spells", "order", "layout", "frames" }
-local function repair(prof)
+local function repair(prof, spells)
   for _, kind in ipairs(P.KINDS) do
     if type(prof[kind]) ~= "table" then prof[kind] = P.NewSetup() end
     local set, fresh = prof[kind], nil
@@ -125,8 +142,19 @@ local function repair(prof)
         set[k] = fresh[k]
       end
     end
-    for class, keys in pairs(set.order) do
-      if type(keys) ~= "table" then set.order[class] = nil end  -- default order
+    if ns.Spells.IsClassOrder(set.order) then
+      -- v0.3 saved one order per class: turn it into one list, same window.
+      local byClass = {}
+      for class, keys in pairs(set.order) do
+        if type(keys) == "table" then byClass[class] = keys end
+      end
+      set.order = ns.Spells.Flatten(spells, byClass)
+    else
+      local keys = {}
+      for _, key in ipairs(set.order) do
+        if type(key) == "string" then keys[#keys + 1] = key end
+      end
+      set.order = keys
     end
   end
   if type(prof.alerts) ~= "table" then prof.alerts = P.NewProfile().alerts end
@@ -144,7 +172,8 @@ function P.Init(db, charKey)
   end
   if db.profiles[P.DEFAULT] == nil then db.profiles[P.DEFAULT] = P.NewProfile() end
   local template = P.NewProfile()
-  for _, prof in pairs(db.profiles) do repair(prof); fill(prof, template) end
+  local spells = type(db.spells) == "table" and db.spells or {}
+  for _, prof in pairs(db.profiles) do repair(prof, spells); fill(prof, template) end
   if charKey == nil then charKey = P.CharKey() end
   P.key = charKey
   if not charKey then P.name = P.DEFAULT; return end

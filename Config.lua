@@ -197,7 +197,7 @@ function ns.AddSpell(query, class, kind, fallbackClass)
   local setup = ns.Ctx(kind)
   local existing = Spells.Lookup(ns.db.spells, query)
   if existing then
-    setup.spells[existing.key] = true
+    Spells.Show(ns.db.spells, setup, existing.key, true)
     if class then existing.class = class end
     ns.Print(("Tracking %s (%s)."):format(existing.name, existing.class or "?"))
     applyFrames()
@@ -211,7 +211,7 @@ function ns.AddSpell(query, class, kind, fallbackClass)
   local presetKey, preset = Spells.PresetFor(id, name)
   if presetKey and ns.db.spells[presetKey] then
     local s = ns.db.spells[presetKey]
-    setup.spells[presetKey] = true
+    Spells.Show(ns.db.spells, setup, presetKey, true)
     if class then s.class = class end
     ns.Print(("Tracking %s (%s)."):format(s.name, s.class))
     applyFrames()
@@ -226,7 +226,7 @@ function ns.AddSpell(query, class, kind, fallbackClass)
   -- Non-Latin names reduce to nothing; never collide with another spell's key.
   if key == "" or ns.db.spells[key] then key = "id" .. id end
   ns.db.spells[key] = { key = key, name = name, class = class, ids = { id } }
-  setup.spells[key] = true
+  Spells.Show(ns.db.spells, setup, key, true)
   Spells.ClearCache()
   ns.Print(("Tracking %s (%s, ID %d, cd %ss)."):format(name, class, id, tostring(Spells.Cooldown(ns.db.spells[key]))))
   applyFrames()
@@ -766,7 +766,9 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
     if ns.db then T.Save(ns.db) end
   elseif event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD"
       or event == "UNIT_CONNECTION" or event == "UNIT_LEVEL" then
-    if started then rosterChanged() end
+    if not started then return end
+    if event == "PLAYER_ENTERING_WORLD" then ns.Profiles.Resolve() end
+    rosterChanged()
   elseif event == "PLAYER_REGEN_ENABLED" or event == "EDIT_MODE_LAYOUTS_UPDATED" then
     if not started then return end
     F.Update()

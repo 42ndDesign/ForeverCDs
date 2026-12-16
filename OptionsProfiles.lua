@@ -17,46 +17,7 @@ local function confirm(text, fn)
   StaticPopup_Show("FOREVERCDS_CONFIRM", text, nil, fn)
 end
 
--- A button that opens a list of names. items() returns the names; onPick(name).
-local function Dropdown(parent, w, items, onPick)
-  local U = O.ui
-  local b = U.Button(parent, "", "secondary", w, 28, nil)
-  b.text:ClearAllPoints()
-  b.text:SetPoint("LEFT", 10, 0); b.text:SetPoint("RIGHT", -22, 0)
-  b.text:SetJustifyH("LEFT")
-  local chev = U.Text(b, 10, U.COL.muted); chev:SetPoint("RIGHT", -10, 0); chev:SetText("v")
-  local menu = U.Box(parent, U.COL.raised, U.COL.line2)
-  menu:SetFrameStrata("DIALOG")
-  menu:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 0, -2)
-  menu:Hide()
-  menu.rows = {}
-  local function open()
-    local names = items()
-    for i, name in ipairs(names) do
-      local r = menu.rows[i]
-      if not r then
-        r = CreateFrame("Button", nil, menu)
-        r:SetSize(w - 2, 22)
-        r:SetPoint("TOPLEFT", 1, -1 - (i - 1) * 22)
-        r.hl = U.Tex(r, U.COL.segOff); r.hl:SetAllPoints(); r.hl:Hide()
-        r.text = U.Text(r, 12, U.COL.text); r.text:SetPoint("LEFT", 10, 0)
-        r:SetScript("OnEnter", function(self) self.hl:Show() end)
-        r:SetScript("OnLeave", function(self) self.hl:Hide() end)
-        menu.rows[i] = r
-      end
-      r.text:SetText(name)
-      r:SetScript("OnClick", function() menu:Hide(); onPick(name) end)
-      r:Show()
-    end
-    for i = #names + 1, #menu.rows do menu.rows[i]:Hide() end
-    menu:SetSize(w, math.max(1, #names) * 22 + 2)
-    menu:Show()
-  end
-  b:SetScript("OnClick", function() if menu:IsShown() then menu:Hide() else open() end end)
-  parent:HookScript("OnHide", function() menu:Hide() end)
-  function b:SetValue(v) self.text:SetText(v or "") end
-  return b
-end
+local function Dropdown(...) return O.ui.Dropdown(...) end
 
 local function others()
   local out = {}
@@ -84,31 +45,36 @@ function O.BuildProfiles(p, refreshers)
 
   -- 1. This character's profile
   local c1 = card(sub, 56)
-  local who = U.Text(c1, 13, U.COL.text); who:SetPoint("LEFT", 14, 0)
-  local use = Dropdown(c1, 220, Pr.List, function(name) Pr.Use(name) end)
+  local use = Dropdown(c1, 180, Pr.List, function(name) Pr.Use(name) end)
   use:SetPoint("RIGHT", -14, 0)
+  local who = U.Text(c1, 13, U.COL.text)
+  who:SetPoint("LEFT", 14, 0); who:SetPoint("RIGHT", use, "LEFT", -12, 0)
 
   -- 2. New profile | copy another over this one
+  -- Labels are 14 tall at y -12; controls start at y -30 (centre -44).
   local c2 = card(c1, 78)
-  local nl = U.SmallLabel(c2, "New profile"); nl:SetPoint("TOPLEFT", 14, -12)
+  local nl = U.SmallLabel(c2, "New profile")
+  nl:SetPoint("TOPLEFT", 14, -12); nl:SetPoint("RIGHT", c2, "TOP", -10, 0)
+  nl:SetHeight(14); nl:SetWordWrap(false)
   local newName
   newName = U.Input(c2, 170, 28, "Profile name", function(text)
     text = text:gsub("^%s+", ""):gsub("%s+$", "")
     if Pr.New(text) then newName:SetText("")
     else ns.Print("A new profile needs a name that isn't used yet.") end
   end)
-  newName:SetPoint("TOPLEFT", nl, "BOTTOMLEFT", 0, -4)
   local create = U.Button(c2, "Create", "outline", 70, 28, function()
     newName:GetScript("OnEnterPressed")(newName)
   end)
-  create:SetPoint("LEFT", newName, "RIGHT", 8, 0)
+  create:SetPoint("TOPRIGHT", c2, "TOP", -10, -30)
+  newName:SetPoint("LEFT", c2, "TOPLEFT", 14, -44)
+  newName:SetPoint("RIGHT", create, "LEFT", -8, 0)
 
   local copySel
   local cl = U.SmallLabel(c2, "Copy another profile over this one")
-  cl:SetPoint("TOPLEFT", c2, "TOP", 8, -12)
+  cl:SetPoint("TOPLEFT", c2, "TOP", 10, -12); cl:SetPoint("RIGHT", -14, 0)
+  cl:SetHeight(14); cl:SetWordWrap(false)
   local copyFrom
   copyFrom = Dropdown(c2, 160, others, function(name) copySel = name; copyFrom:SetValue(name) end)
-  copyFrom:SetPoint("TOPLEFT", cl, "BOTTOMLEFT", 0, -4)
   local copyBtn = U.Button(c2, "Copy", "outline", 64, 28, function()
     if not copySel then return end
     local src, dst = copySel, Pr.name
@@ -117,20 +83,23 @@ function O.BuildProfiles(p, refreshers)
       Pr.CopyFrom(src)
     end)
   end)
-  copyBtn:SetPoint("LEFT", copyFrom, "RIGHT", 8, 0)
+  copyBtn:SetPoint("TOPRIGHT", -14, -30)
+  copyFrom:SetPoint("LEFT", c2, "TOP", 10, -44)
+  copyFrom:SetPoint("RIGHT", copyBtn, "LEFT", -8, 0)
 
   -- 3. Copy one setup over the other
   local c3 = card(c2, 56)
-  local sl = U.Text(c3, 13, U.COL.text); sl:SetPoint("LEFT", 14, 0)
-  sl:SetText("Copy a setup within this profile")
-  local toParty = U.Button(c3, "Raid to Party", "secondary", 120, 28, function()
+  local toParty = U.Button(c3, "Raid to Party", "secondary", 104, 28, function()
     confirm("Replace this profile's Party setup with a copy of its Raid setup?", function() Pr.CopyCtx("raid", "party") end)
   end)
   toParty:SetPoint("RIGHT", -14, 0)
-  local toRaid = U.Button(c3, "Party to Raid", "secondary", 120, 28, function()
+  local toRaid = U.Button(c3, "Party to Raid", "secondary", 104, 28, function()
     confirm("Replace this profile's Raid setup with a copy of its Party setup?", function() Pr.CopyCtx("party", "raid") end)
   end)
   toRaid:SetPoint("RIGHT", toParty, "LEFT", -8, 0)
+  local sl = U.Text(c3, 13, U.COL.text)
+  sl:SetPoint("LEFT", 14, 0); sl:SetPoint("RIGHT", toRaid, "LEFT", -12, 0)
+  sl:SetText("Copy a setup within this profile")
 
   -- 4. Reset | delete
   local c4 = card(c3, 56)

@@ -1013,7 +1013,9 @@ test("profiles: Init repairs setups and sub-tables of the wrong type", function(
   local d = db.profiles.Default
   eq(type(d.party), "table"); eq(d.party.spells.innervate, true); eq(d.party.layout.width, 180)
   eq(type(d.raid.spells), "table"); eq(d.raid.spells.innervate, true)
-  eq(d.raid.order.DRUID, nil, "bad class order dropped"); eq(d.raid.order.PALADIN[1], "layonhands", "good one kept")
+  eq(table.concat(d.raid.order, ","),
+    "innervate,rebirth,tranquility,layonhands,blessingofprotection,divineintervention,fearward,powerinfusion,manatidetotem,reincarnation,soulstoneresurrection",
+    "per-class order flattened, bad class dropped, good one kept")
   eq(d.raid.layout.width, 180); eq(d.raid.frames.grow, "right")
   eq(type(d.alerts), "table"); eq(d.alerts.ready, false); eq(type(d.alerts.players), "table")
   local o = db.profiles.Other
@@ -1070,6 +1072,37 @@ test("profiles: unreadable character name uses Default, no mapping", function()
   Pr.Init(db)
   units = saved
   eq(Pr.name, "Default"); eq(Pr.key, nil); eq(next(db.profileKeys), nil)
+end)
+
+test("profiles: Resolve adopts the character's profile once the name reads", function()
+  local saved = units
+  units = {}
+  local db = { version = 3, spells = {} }
+  ns.db = db
+  Pr.Init(db)
+  eq(Pr.Resolve(), false, "still unreadable")
+  units = { player = { name = "Late", guid = "Player-1" } }
+  local changed = 0
+  local old = Pr.onChange; Pr.onChange = function() changed = changed + 1 end
+  eq(Pr.Resolve(), true)
+  eq(Pr.key, "Late - Realm"); eq(Pr.name, "Late - Realm"); eq(db.profileKeys["Late - Realm"], "Late - Realm")
+  eq(type(db.profiles["Late - Realm"]), "table"); eq(changed, 1)
+  eq(Pr.Resolve(), false, "already resolved")
+  Pr.onChange = old
+  units = saved
+end)
+
+test("profiles: Resolve keeps a profile picked before the name read", function()
+  local saved = units
+  units = {}
+  local db = { version = 3, spells = {} }
+  ns.db = db
+  Pr.Init(db)
+  Pr.New("Healer")
+  units = { player = { name = "Late", guid = "Player-1" } }
+  eq(Pr.Resolve(), true)
+  eq(Pr.name, "Healer"); eq(db.profileKeys["Late - Realm"], "Healer"); eq(db.profiles["Late - Realm"], nil)
+  units = saved
 end)
 
 test("profiles: Ctx picks raid in a raid, party otherwise", function()
@@ -1164,7 +1197,7 @@ test("shown vs tracked", function()
   eq(Spells.IsTracked(ns.db.spells.tranquility), false)
 end)
 
-test("order: classes in rail order, presets in default order", function()
+test("order: unlisted spells by class, presets in default order", function()
   local db = profileDB()
   local s = ns.Profile().party
   for _, k in ipairs({ "rebirth", "layonhands", "fearward", "blessingofprotection" }) do s.spells[k] = true end
@@ -1173,25 +1206,81 @@ test("order: classes in rail order, presets in default order", function()
   eq(keysOf(Spells.Ordered(db.spells, s)), "innervate,rebirth,blessingofprotection,layonhands,zzcustom,fearward")
 end)
 
-test("order: Move reorders within a class", function()
-  local db = profileDB()
-  local s = ns.Profile().party
-  eq(Spells.Move(db.spells, s, "PALADIN", "layonhands", -1), true)
-  eq(keysOf(Spells.ForClass(db.spells, s, "PALADIN")), "layonhands,blessingofprotection,divineintervention")
-  eq(table.concat(s.order.PALADIN, ","), "layonhands,blessingofprotection,divineintervention")
-  eq(Spells.Move(db.spells, s, "PALADIN", "layonhands", -1), false, "already first")
-  eq(Spells.Move(db.spells, s, "PALADIN", "divineintervention", 1), false, "already last")
-  eq(Spells.Move(db.spells, s, "PALADIN", "innervate", 1), false, "other class")
-  eq(ns.Profile().raid.order.PALADIN, nil, "raid order untouched")
+test("presets: Reincarnation added by hand gains the preset's IDs", function()
+  local spells = { reincarnation = { key = "reincarnation", name = "Reincarnation", class = "SHAMAN", ids = { 21169 } } }
+  Spells.FillPresets(spells)
+  local r = spells.reincarnation
+  eq(table.concat(r.ids, ","), "21169,20608"); eq(r.cd, 3600); eq(r.minLevel, 30)
+  eq(Spells.presets.reincarnation.class, "SHAMAN")
 end)
 
-test("order: unlisted spells go last, removed keys are skipped", function()
+test("order: one list across classes; removed keys are skipped", function()
   local db = profileDB()
   local s = ns.Profile().party
-  s.order.DRUID = { "gone", "rebirth", "innervate", "layonhands" }
-  db.spells.aacustom = { key = "aacustom", name = "Aaa", class = "DRUID", ids = { 2 }, cd = 5 }
-  eq(keysOf(Spells.ForClass(db.spells, s, "DRUID")), "rebirth,innervate,tranquility,aacustom")
+  for _, k in ipairs({ "rebirth", "layonhands" }) do s.spells[k] = true end
+  s.order = { "gone", "layonhands", "rebirth", "innervate" }
+  eq(keysOf(Spells.Ordered(db.spells, s)), "layonhands,rebirth,innervate")
 end)
+
+test("order: Move swaps with the next shown spell, any class", function()
+  local db = profileDB()
+  local s = ns.Profile().party
+  for _, k in ipairs({ "rebirth", "layonhands" }) do s.spells[k] = true end
+  eq(keysOf(Spells.Ordered(db.spells, s)), "innervate,rebirth,layonhands")
+  eq(Spells.Move(db.spells, s, "layonhands", -1), true)
+  eq(Spells.Move(db.spells, s, "layonhands", -1), true)
+  eq(keysOf(Spells.Ordered(db.spells, s)), "layonhands,innervate,rebirth")
+  eq(Spells.Move(db.spells, s, "layonhands", -1), false, "already first")
+  eq(Spells.Move(db.spells, s, "rebirth", 1), false, "already last")
+  eq(Spells.Move(db.spells, s, "tranquility", -1), false, "not shown")
+  eq(#ns.Profile().raid.order, 0, "raid order untouched")
+end)
+
+test("order: MoveTo and Place", function()
+  local db = profileDB()
+  local s = ns.Profile().party
+  for _, k in ipairs({ "rebirth", "layonhands", "fearward" }) do s.spells[k] = true end
+  eq(Spells.MoveTo(db.spells, s, "fearward", "top"), true)
+  eq(keysOf(Spells.Ordered(db.spells, s)), "fearward,innervate,rebirth,layonhands")
+  eq(Spells.MoveTo(db.spells, s, "fearward", "top"), false, "already top")
+  eq(Spells.MoveTo(db.spells, s, "innervate", "bottom"), true)
+  eq(keysOf(Spells.Ordered(db.spells, s)), "fearward,rebirth,layonhands,innervate")
+  eq(Spells.Place(db.spells, s, "innervate", 2), true)
+  eq(keysOf(Spells.Ordered(db.spells, s)), "fearward,innervate,rebirth,layonhands")
+  eq(Spells.Place(db.spells, s, "fearward", 99), true)
+  eq(keysOf(Spells.Ordered(db.spells, s)), "innervate,rebirth,layonhands,fearward")
+end)
+
+test("order: turning a spell on puts it last among shown spells", function()
+  local db = profileDB()
+  local s = ns.Profile().party
+  s.spells.layonhands = true
+  Spells.MoveTo(db.spells, s, "layonhands", "top")
+  eq(Spells.Show(db.spells, s, "rebirth", true), true)
+  eq(keysOf(Spells.Ordered(db.spells, s)), "layonhands,innervate,rebirth")
+  Spells.Show(db.spells, s, "innervate", false)
+  eq(keysOf(Spells.Ordered(db.spells, s)), "layonhands,rebirth")
+  Spells.Show(db.spells, s, "innervate", true)
+  eq(keysOf(Spells.Ordered(db.spells, s)), "layonhands,rebirth,innervate")
+  eq(Spells.Show(db.spells, s, "innervate", true), false, "already on: stays put")
+end)
+
+test("order: a v0.3 per-class order flattens to the same window", function()
+  local db = { version = 3, spells = {} }
+  Spells.FillPresets(db.spells)
+  db.spells.aacustom = { key = "aacustom", name = "Aaa", class = "DRUID", ids = { 2 }, cd = 5 }
+  local setup = { spells = { innervate = true, rebirth = true, aacustom = true, layonhands = true, blessingofprotection = true },
+    order = { DRUID = { "rebirth", "innervate" }, PALADIN = { "layonhands" } } }
+  ns.db = db
+  local before = keysOf(Spells.Ordered(db.spells, setup))
+  eq(before, "rebirth,innervate,aacustom,layonhands,blessingofprotection")
+  db.profiles = { Default = { party = setup } }
+  Pr.Init(db, "Me - Realm")
+  local p = db.profiles.Default.party
+  eq(p.order[1], "rebirth", "now one list")
+  eq(keysOf(Spells.Ordered(db.spells, p)), before)
+end)
+
 test("a spell shown only in raid is still recorded from a party cast", function()
   freshDB()
   enable("rebirth", true, "raid")

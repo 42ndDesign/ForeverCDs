@@ -26,8 +26,7 @@ function UI.Context()
   return "solo"
 end
 
--- Spells shown in a setup (default: the one the window shows): classes in rail
--- order, each in priority order.
+-- Spells shown in a setup (default: the one the window shows), in its order.
 function UI.SortedSpells(kind)
   return ns.Spells.Ordered(ns.db.spells, ns.Ctx(kind or UI.kind))
 end

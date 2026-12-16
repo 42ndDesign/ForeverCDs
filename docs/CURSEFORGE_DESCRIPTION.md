@@ -21,7 +21,7 @@ Forever hides other players' spells from addons during combat, and that's when b
 
 ## What it tracks
 
-- Innervate is on by default. Presets you can turn on: Rebirth, Tranquility, Mana Tide Totem, Blessing of Protection, Lay on Hands, Divine Intervention, Fear Ward, Power Infusion and Soulstone Resurrection.
+- Innervate is on by default. Presets you can turn on: Rebirth, Tranquility, Mana Tide Totem, Reincarnation, Blessing of Protection, Lay on Hands, Divine Intervention, Fear Ward, Power Infusion and Soulstone Resurrection.
 - Add any other spell by name or ID, and set your own cooldown length for any spell.
 - Every group member whose class can cast the spell, so a feral druid's Innervate counts.
 - Talent spells like Mana Tide Totem and Power Infusion are hidden for players who don't have the talent. A ForeverCDs user reports this directly. For others, ForeverCDs checks with a quiet inspect out of combat, one player every 2 seconds. Anyone it hasn't checked yet, or couldn't read fully, stays listed, and a seen cast always counts. `/fcds talents` shows the inspect results.
@@ -32,7 +32,7 @@ Forever hides other players' spells from addons during combat, and that's when b
 
 - **Cooldown window.** A movable list, ready first, then by time left. Bars or icons only, growing up or down, with adjustable scale, row width and row height. You choose whether it shows solo, in a party, in a raid, and whether it includes you.
 - **Party frames.** Small icons on each party member's unit frame, with timer text. Works with Blizzard frames, ForeverUnitFrames, ElvUI, Shadowed UF, Cell and Grid2, and finds most other unit-frame addons on its own. The options panel lists the frame it found for each member. A member without a frame shows in the window instead. Raids always use the window.
-- **Party and raid setups.** Each character has a profile with one setup for parties and one for raids: which spells show, in what order, and where the window sits and how it looks. Frame mode belongs to the party setup. Keep raids to the big cooldowns and show more in a 5-man. Spells are set up one class at a time, and the arrows put the ones you care about first.
+- **Party and raid setups.** Each character has a profile with one setup for parties and one for raids: which spells show, in what order, and where the window sits and how it looks. Frame mode belongs to the party setup. Keep raids to the big cooldowns and show more in a 5-man. All spells are in one list: drag the ones you care about to the top, whatever their class.
 
 ## Alerts
 

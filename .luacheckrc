@@ -21,7 +21,7 @@ read_globals = {
   "Ambiguate", "BackdropTemplateMixin", "CanInspect", "CheckInteractDistance", "CLASS_ICON_TCOORDS",
   "ClearInspectPlayer", "Constants", "CreateFrame", "CUSTOM_CLASS_COLORS",
   "DEFAULT_CHAT_FRAME", "Enum", "EnumerateFrames", "GameTooltip",
-  "GetAddOnMetadata", "GetInspectSpecialization", "GetNumGroupMembers",
+  "GetAddOnMetadata", "GetCursorPosition", "GetInspectSpecialization", "GetNumGroupMembers",
   "GetNumSubgroupMembers", "GetNumTalentTabs", "GetNumTalents", "GetRealmName",
   "GetSpecialization", "GetSpecializationInfo", "GetSpecializationInfoByID",
   "GetSpellBaseCooldown", "GetSpellInfo", "GetSpellTexture", "GetTalentInfo",

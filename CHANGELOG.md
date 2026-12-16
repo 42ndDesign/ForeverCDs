@@ -1,5 +1,13 @@
 # ForeverCDs
 
+## Unreleased
+
+- **One spell list, in your order.** The Spells tab lists every spell at once instead of one class at a time. Shown spells sit on top in the order you set: drag one by its grip, or use the arrows (shift-click: top or bottom). The order is no longer grouped by class, so Lay on Hands can come before Innervate in the window. Hidden spells fold away below a "Not shown" line, by class; a spell you turn on joins the end of the list. Party and Raid keep separate orders, and your current order carries over.
+- **Reincarnation** is a preset. Your own use is read from your spell cooldown, and other shamans who run ForeverCDs report theirs. If you added it by hand, your entry becomes the preset and keeps its settings.
+- The Add row has a class picker. Auto uses the preset's class, else your own.
+- Options panel fits Forever's narrower settings window: header subtitle, Window and Alerts text, Profiles tab controls and the sharing card no longer overlap or spill out of their boxes. The header shows `v0.3.0-beta`, not `vv0.3.0-beta`.
+- A character whose name couldn't be read at login now gets its own profile once it can be read (on entering the world or opening the panel), instead of staying on Default all session.
+
 ## v0.3.0-beta
 
 - **Profiles.** Each character has its own profile, and a profile can be shared between characters. Switch, create, copy, reset or delete profiles on the new Profiles tab or with `/fcds profile`. Your current settings become the "Default" profile, and every character starts with a copy of it.
