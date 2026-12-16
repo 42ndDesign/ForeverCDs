@@ -1,6 +1,6 @@
 # ForeverCDs
 
-## Unreleased
+## v0.4.0-beta
 
 - **One spell list, in your order.** The Spells tab lists every spell at once instead of one class at a time. Shown spells sit on top in the order you set: drag one by its grip, or use the arrows (shift-click: top or bottom). The order is no longer grouped by class, so Lay on Hands can come before Innervate in the window. Hidden spells fold away below a "Not shown" line, by class; a spell you turn on joins the end of the list. Party and Raid keep separate orders, and your current order carries over.
 - **Reincarnation** is a preset. Your own use is read from your spell cooldown, and other shamans who run ForeverCDs report theirs. If you added it by hand, your entry becomes the preset and keeps its settings.
