@@ -93,7 +93,7 @@ function P.Migrate(db)
       if type(spells[key]) ~= "table" and p.enabled then on[key] = true end
     end
     for _, kind in ipairs(P.KINDS) do
-      local set = prof[kind]
+      local set = prof[kind] ---@type table P.KINDS are all keys of a new profile
       if show[kind] ~= nil then set.show = show[kind] and true or false end
       if show.self ~= nil then set.self = show.self and true or false end
       set.spells = copy(on)

@@ -435,7 +435,7 @@ local function runProbe(unit, self)
         local parts = {}
         for _, fn in ipairs({ "IsPlayerSpell", "IsSpellKnown" }) do
           if _G[fn] then
-            local any = false
+            local any = false ---@type boolean|string
             for _, sid in ipairs(p.ids) do
               local v = ns.safe(_G[fn], sid)
               if ns.isSecret(v) then any = "<secret>"; break end
