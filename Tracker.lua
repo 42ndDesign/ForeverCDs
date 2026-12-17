@@ -13,7 +13,7 @@ ns.cds = {}          -- [guid][spellKey] = { start, duration, source }
 T.unitGUID = {}      -- [unit] = guid
 T.leftAt = {}        -- [guid] = GetTime() when they left the group
 T.recent = {}        -- [guid .. key] = GetTime() of the last accepted cast
-T.pendingCast = {}   -- [guid .. key] = { t, spell } for cast alerts waiting on a target
+T.pendingCast = {}   -- [guid .. key] = { t, guid, spell, target } for cast alerts waiting on a target
 T.meterSeen = {}     -- [session .. guid .. key] = meter total last counted
 T.hiddenCasts = {}   -- debug only: hidden casts from this fight, checked after it
 
@@ -110,6 +110,7 @@ function T.RebuildRoster()
       end
     end
   end
+  T.Prune(now)
   if T.onChange then T.onChange() end
 end
 
@@ -154,22 +155,27 @@ local function reportedOK(guid, spell)
   return running(ns.cds[guid] and ns.cds[guid][spell.key], ns.Now()) and true or false
 end
 
--- Members who can cast this spell: class match, then their own report if they
+-- Whether a member can cast this spell: class match, then their own report if they
 -- sent one, else level >= minLevel (when known) and, for talent spells, not
--- known to lack the talent. kind picks the setup whose "Include yourself" applies
--- (default: the current group type's).
+-- known to lack the talent. The window and party frames both use this.
+function T.CanCast(guid, spell)
+  local m = ns.roster[guid]
+  if not m or m.class ~= spell.class then return false end
+  local ok
+  if guid ~= T.playerGUID then ok = reportedOK(guid, spell) end
+  if ok == nil then
+    ok = (not spell.minLevel or not m.level or m.level >= spell.minLevel) and talentOK(guid, spell)
+  end
+  return ok and true or false
+end
+
+-- Members who can cast this spell. kind picks the setup whose "Include yourself"
+-- applies (default: the current group type's).
 function T.Eligible(spell, kind)
   local list = {}
   local showSelf = not ns.db or type(ns.db.profiles) ~= "table" or ns.Ctx(kind).self ~= false
-  for guid, m in pairs(ns.roster) do
-    if m.class == spell.class and (showSelf or guid ~= T.playerGUID) then
-      local ok
-      if guid ~= T.playerGUID then ok = reportedOK(guid, spell) end
-      if ok == nil then
-        ok = (not spell.minLevel or not m.level or m.level >= spell.minLevel) and talentOK(guid, spell)
-      end
-      if ok then list[#list + 1] = guid end
-    end
+  for guid in pairs(ns.roster) do
+    if (showSelf or guid ~= T.playerGUID) and T.CanCast(guid, spell) then list[#list + 1] = guid end
   end
   return list
 end
@@ -330,9 +336,14 @@ function T.ScanAuras(unit)
   local targetGUID = T.GUIDForUnit(unit)
   local now = ns.Now()
   local hidden = ns.debug and {} or nil
+  local readable = true
   for i = 1, 40 do
     local aura = ns.safe(C_UnitAuras.GetAuraDataByIndex, unit, i, "HELPFUL")
-    if ns.isSecret(aura) then if hidden then hidden[#hidden + 1] = i .. ":aura" end break end
+    if ns.isSecret(aura) then
+      readable = false
+      if hidden then hidden[#hidden + 1] = i .. ":aura" end
+      break
+    end
     if type(aura) ~= "table" then break end
     local id = ns.field(aura, "spellId", "number")
     local name = ns.field(aura, "name", "string")
@@ -373,6 +384,7 @@ function T.ScanAuras(unit)
         combat == nil and "?" or (combat and "yes" or "no"), table.concat(hidden, " ")))
     end
   end
+  return readable
 end
 
 ---------------------------------------------------------------------------
@@ -383,13 +395,22 @@ end
 -- Blizzard's damage meter for the fight, whose per-player breakdown lists the
 -- spells that healed or did damage. A meter hit means "used during that fight":
 -- the timer starts at the fight's end, so it never shows ready too early.
-T.AFTER_TRIES = 20      -- one check a second while the restriction lasts
+T.AFTER_FAST = 20       -- checks one second apart while the restriction lasts,
+T.AFTER_SLOW = 5        -- then this many seconds apart,
+T.AFTER_GIVE_UP = 900   -- until the fight ended this long ago
+
+-- Combat and boss-encounter restrictions both hide other players' buffs and casts.
+local RESTRICTIONS = { "Combat", "Encounter" }
 
 function T.Restricted()
   local RA, E = C_RestrictedActions, Enum and Enum.AddOnRestrictionType
-  if RA and RA.GetAddOnRestrictionState and E and E.Combat ~= nil then
-    local st = ns.plain(ns.safe(RA.GetAddOnRestrictionState, E.Combat), "number")
-    if st and st > 0 then return true end
+  if RA and RA.GetAddOnRestrictionState and E then
+    for _, name in ipairs(RESTRICTIONS) do
+      if E[name] ~= nil then
+        local st = ns.plain(ns.safe(RA.GetAddOnRestrictionState, E[name]), "number")
+        if st and st > 0 then return true end
+      end
+    end
   end
   return ns.plain(ns.safe(InCombatLockdown), "boolean") == true
 end
@@ -407,6 +428,8 @@ function T.ScanMeter(now)
   if type(list) ~= "table" then return true end
   local sid = ns.field(list[#list], "sessionID", "number")
   if not sid then return true end
+  -- Only the newest session is ever read: totals from older ones can go.
+  if T.meterSid ~= sid then T.meterSeen, T.meterSid = {}, sid end
   for _, tn in ipairs(METER_TYPES) do
     local mt = types[tn]
     if mt ~= nil then
@@ -445,8 +468,11 @@ end
 -- One pass. Returns false when something was still secret.
 function T.AfterCombat(now)
   now = now or ns.Now()
-  for _, unit in ipairs(T.GroupUnits()) do T.ScanAuras(unit) end
-  local ok = T.ScanMeter(now)
+  local ok = true
+  for _, unit in ipairs(T.GroupUnits()) do
+    if T.ScanAuras(unit) == false then ok = false end
+  end
+  if T.ScanMeter(now) == false then ok = false end
   if ns.debug and #T.hiddenCasts > 0 then
     for _, h in ipairs(T.hiddenCasts) do
       local secret = ns.isSecret(h.id)
@@ -461,14 +487,42 @@ function T.AfterCombat(now)
   return ok
 end
 
+-- One wait at a time: a later fight's end replaces the wait for an earlier one.
+T.afterGen = 0
+
 function T.OnCombatEnd()
-  local tries = 0
+  T.afterGen = T.afterGen + 1
+  local gen, tries, ended = T.afterGen, 0, ns.Now()
   local function step()
+    if gen ~= T.afterGen then return end
     tries = tries + 1
-    if not T.Restricted() and T.AfterCombat() ~= false then return end
-    if tries < T.AFTER_TRIES and C_Timer then C_Timer.After(1, step) end
+    if not T.Restricted() and T.AfterCombat() ~= false then T.Prune(); return end
+    if ns.Now() - ended >= T.AFTER_GIVE_UP then
+      ns.Debug("after combat: still restricted or secret, gave up")
+      return
+    end
+    if C_Timer then C_Timer.After(tries < T.AFTER_FAST and 1 or T.AFTER_SLOW, step) end
   end
   if C_Timer then C_Timer.After(0.5, step) else step() end
+end
+
+---------------------------------------------------------------------------
+-- Pruning: short-lived bookkeeping that would otherwise grow all session
+---------------------------------------------------------------------------
+T.PENDING_KEEP = 10     -- a cast alert's target is filled within 2 s
+
+function T.Prune(now)
+  now = now or ns.Now()
+  for k, t in pairs(T.recent) do
+    if now - t >= T.DEDUPE then T.recent[k] = nil end
+  end
+  for k, p in pairs(T.pendingCast) do
+    if now - p.t >= T.PENDING_KEEP then T.pendingCast[k] = nil end
+  end
+  for guid, t in pairs(T.leftAt) do
+    if not ns.cds[guid] and not ns.roster[guid] and now - t > T.RETAIN then T.leftAt[guid] = nil end
+  end
+  if ns.Sync and ns.Sync.Prune then ns.Sync.Prune(now) end
 end
 
 ---------------------------------------------------------------------------
@@ -476,12 +530,12 @@ end
 ---------------------------------------------------------------------------
 function T.OnSync(guid, key, remaining)
   if not guid or not ns.roster[guid] then return false end
+  -- Kept for spells we don't show yet, so turning one on shows the report at once.
   local spell = spells()[key]
-  if type(spell) ~= "table" or not ns.Spells.IsTracked(spell) then return false end
+  if type(spell) ~= "table" then return false end
   if type(remaining) ~= "number" or remaining < 0 or remaining > 7200 then return false end
-  local duration = ns.Spells.Cooldown(spell)
-  if duration <= 0 then duration = remaining end
-  if remaining > duration then remaining = duration end
+  -- The sender's cooldown can be longer than ours (talents, ranks): never cut it short.
+  local duration = math.max(ns.Spells.Cooldown(spell), remaining)
   local now = ns.Now()
   if remaining == 0 then
     local cur = ns.cds[guid] and ns.cds[guid][key]
@@ -538,6 +592,7 @@ end
 function T.Reset()
   ns.roster, ns.cds = {}, {}
   T.unitGUID, T.leftAt, T.recent, T.pendingCast, T.auraLogged = {}, {}, {}, {}, {}
-  T.meterSeen, T.hiddenCasts = {}, {}
+  T.meterSeen, T.meterSid, T.hiddenCasts = {}, nil, {}
+  T.afterGen = T.afterGen + 1
   T.playerGUID = nil
 end

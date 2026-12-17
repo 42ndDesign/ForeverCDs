@@ -404,8 +404,14 @@ local function alertAllowed(name)
   return players[(name or ""):lower()] and true or false
 end
 
+-- Alerts follow the real group type: its setup's spells, and "Show when solo".
+local function alertsOn()
+  return UI.Context() ~= "solo" or ns.Profile().showSolo == true
+end
+
 function UI.CheckReadyAlerts()
   local A = ns.Profile().alerts
+  if not A.ready or not alertsOn() then UI.prevState = {}; return end
   local now = ns.Now()
   -- Rebuilt each pass: someone who left on cooldown and rejoins ready gets no late alert.
   local prevState, nextState = UI.prevState, {}
@@ -413,9 +419,9 @@ function UI.CheckReadyAlerts()
   for _, spell in ipairs(UI.SortedSpells(ns.Profiles.GroupKind())) do
     for _, guid in ipairs(T.Eligible(spell)) do
       local k = guid .. "\0" .. spell.key
-      local state = T.GetState(guid, spell.key, now)
+      local state, _, _, unavailable = T.GetState(guid, spell.key, now)
       local prev = prevState[k]
-      if A.ready and prev == "cooldown" and state == "ready" then
+      if prev == "cooldown" and state == "ready" and not unavailable then
         local m = ns.roster[guid]
         if m and alertAllowed(m.name) then
           ns.Print(("%s ready: %s"):format(spell.name, m.name or "?"))
@@ -433,6 +439,7 @@ end
 function UI.OnCast(guid, spell)
   local m = ns.roster[guid]
   if not ns.Profile().alerts.cast or not m or not alertAllowed(m.name) then return end
+  if not alertsOn() or not ns.Spells.IsShown(spell, ns.Ctx(ns.Profiles.GroupKind())) then return end
   local k = guid .. "\0" .. spell.key
   local function say()
     local p = T.pendingCast[k]

@@ -158,7 +158,7 @@ local HELP = {
   "/fcds frames <pattern> | clear - custom unit-frame name pattern",
   "/fcds lock | unlock - lock or unlock the window",
   "/fcds test - simulated members and timers",
-  "/fcds reset - reset this character's active profile (including which spells are shown), sharing and talent results; keep the spell catalog and other profiles",
+  "/fcds reset confirm - reset this character's active profile (including which spells are shown), sharing and talent results; keep the spell catalog and other profiles",
   "/fcds profile [name] - list profiles, or switch this character to one (created if new)",
   "/fcds sync on | off | status - share cooldowns with other ForeverCDs users; status lists who runs it",
   "/fcds debug - log every cast event (saved on /reload; /fcds debug clear empties it)",
@@ -193,12 +193,22 @@ end
 -- Track a spell in one setup (kind nil = the current group type's). class sets
 -- the spell's class; fallbackClass is used only for a new spell no preset knows.
 -- Returns the catalog spell, or nil.
+-- A preset keeps its class; a custom spell takes the one asked for.
+local function setClass(spell, class)
+  if not class or class == spell.class then return end
+  if Spells.presets[spell.key] then
+    ns.Print(("%s is a %s spell; its class stays."):format(spell.name, tostring(spell.class)))
+    return
+  end
+  spell.class = class
+end
+
 function ns.AddSpell(query, class, kind, fallbackClass)
   local setup = ns.Ctx(kind)
   local existing = Spells.Lookup(ns.db.spells, query)
   if existing then
     Spells.Show(ns.db.spells, setup, existing.key, true)
-    if class then existing.class = class end
+    setClass(existing, class)
     ns.Print(("Tracking %s (%s)."):format(existing.name, existing.class or "?"))
     applyFrames()
     return existing
@@ -212,7 +222,7 @@ function ns.AddSpell(query, class, kind, fallbackClass)
   if presetKey and ns.db.spells[presetKey] then
     local s = ns.db.spells[presetKey]
     Spells.Show(ns.db.spells, setup, presetKey, true)
-    if class then s.class = class end
+    setClass(s, class)
     ns.Print(("Tracking %s (%s)."):format(s.name, s.class))
     applyFrames()
     return s
@@ -287,7 +297,14 @@ local function cmdAnchor(rest)
   ns.Print(("Anchor: strip %s to frame %s, %d, %d"):format(P.point, P.relativePoint, P.x, P.y))
 end
 
-local function cmdReset()
+-- Clears account-wide data too, so the slash command asks first.
+local function cmdReset(rest)
+  if rest ~= true and (rest or ""):lower() ~= "confirm" then
+    ns.Print(("This resets profile %s (both setups, which spells are shown, alerts), turns sharing and"
+      .. " talent checks back on, and forgets every talent result on this account."
+      .. " Type /fcds reset confirm to go ahead."):format(ns.Profiles.name))
+    return
+  end
   ns.db.sync, ns.db.talentCheck, ns.db.talents = true, true, {}
   ns.Profiles.Reset()
   if UI.frame then UI.ApplyLayout() end
@@ -612,7 +629,7 @@ local function onSlash(msg)
     setOpt(findOpt("lock"), cmd == "lock", UI.kind)  -- the setup the window shows
     ns.Print(cmd == "lock" and "Window locked." or "Window unlocked: drag the blue bar to move it.")
   elseif cmd == "test" then UI.SetTest(not UI.test)
-  elseif cmd == "reset" then cmdReset()
+  elseif cmd == "reset" then cmdReset(rest)
   elseif cmd == "sync" and rest:lower() == "status" then cmdSyncStatus()
   elseif cmd == "sync" then
     local ok = setFromText(findOpt("sync"), rest)
@@ -630,9 +647,12 @@ local function onSlash(msg)
     local name, value = rest:match("^(%S+)%s*(.*)$")
     local o = name and findOpt(name:lower())
     if not o then return ns.Print("Unknown option. /fcds options lists them.") end
-    local ok, err = setFromText(o, value)
+    -- Setup options edit the setup the window shows: the one the panel is editing, if open.
+    local kind = o.scope == "ctx" and not o.ctx and ns.Profiles.ShownKind(UI.override) or nil
+    local ok, err = setFromText(o, value, kind)
     if not ok then return ns.Print(o.name .. ": " .. err) end
-    ns.Print(("%s = %s"):format(o.name, fmt(getOpt(o))))
+    local where = kind and (" (%s setup)"):format(kind == "raid" and "Raid" or "Party") or ""
+    ns.Print(("%s = %s%s"):format(o.name, fmt(getOpt(o, kind)), where))
   elseif cmd == "options" then
     for _, o in ipairs(ns.options) do
       local hint = o.kind == "bool" and "on|off" or o.kind == "number" and (o.min .. "-" .. o.max) or table.concat(o.choices, "|")
@@ -655,7 +675,7 @@ SlashCmdList.FOREVERCDS = onSlash
 
 -- Shared with Options.lua.
 ns.getOpt, ns.setOpt, ns.findOpt, ns.setFromText = getOpt, setOpt, findOpt, setFromText
-ns.Slash, ns.ResetOptions, ns.ApplyFrames = onSlash, cmdReset, applyFrames
+ns.Slash, ns.ResetOptions, ns.ApplyFrames = onSlash, function() cmdReset(true) end, applyFrames
 
 ---------------------------------------------------------------------------
 -- Events
