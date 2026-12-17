@@ -1,5 +1,17 @@
 # ForeverCDs
 
+## v0.4.2
+
+- **Party frames respect a member's own report.** A player whose ForeverCDs says they don't have a spell (a shaman without Mana Tide, say) no longer gets an "assumed ready" icon on their party frame. The window already hid them.
+- **Cooldown reports for spells you haven't turned on are kept.** Turn a spell on and other players' timers show at once, instead of "assumed" for up to 2 minutes.
+- **Longer cooldowns aren't cut short.** When another player reports more time left than our cooldown length (talents, ranks), the timer runs to their number instead of showing ready early.
+- **After-combat check waits as long as it needs.** It used to give up after 20 seconds and looked only at the combat restriction. It now also waits out boss-encounter restrictions, retries while buffs are still hidden, and keeps checking for up to 15 minutes.
+- **Alerts follow your setup.** Cast alerts only fire for spells shown in your current group's setup. Ready alerts respect "Show when solo" and skip dead or offline players.
+- `/fcds reset` now asks first: type `/fcds reset confirm`, since it also clears account-wide sharing and talent data. The panel's Reset is unchanged.
+- `/fcds set` changes the setup the window is showing, so with the options panel on Raid it edits Raid, and it says which setup it changed.
+- `/fcds add Innervate MAGE` no longer changes a preset's class. A preset class changed this way before is put back.
+- Long sessions use less memory: old cast and sync bookkeeping is cleared, and party-frame icons of players who left are reused.
+
 ## v0.4.1
 
 - First release without the beta label.

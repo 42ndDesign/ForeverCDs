@@ -42,7 +42,7 @@ paladins to install it.
 | `/fcds frames <pattern>` / `clear` | Custom unit-frame name pattern, e.g. `ElvUF_PartyGroup1UnitButton%d` |
 | `/fcds lock` / `unlock` | Lock or unlock the window |
 | `/fcds test` | Toggle test mode with simulated members and timers |
-| `/fcds reset` | Reset this character's active profile (including which spells are shown), sharing and talent results; keep the spell catalog and other profiles |
+| `/fcds reset confirm` | Reset this character's active profile (including which spells are shown), sharing and talent results; keep the spell catalog and other profiles |
 | `/fcds profile [name]` | List profiles, or switch this character to one (created if new) |
 | `/fcds sync on` / `off` | Share cooldowns with other ForeverCDs users (on by default) |
 | `/fcds sync status` | Which group members run ForeverCDs, and when each was last heard from |

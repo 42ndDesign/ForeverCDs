@@ -20,6 +20,7 @@ ns.Frames = F
 local T = ns.Tracker
 
 F.strips = {}       -- [guid] = strip frame
+F.pool = {}         -- hidden strips not tied to anyone, for reuse
 F.attached = {}     -- [guid] = unit frame it is anchored to
 F.missing = {}      -- [guid] = true when eligible but no frame was found
 F.noticed = {}      -- [name] = true once the session notice was printed
@@ -218,6 +219,12 @@ end
 local function getStrip(key)
   local s = F.strips[key]
   if s then return s end
+  -- Frames can't be destroyed: reuse a strip a departed member left behind.
+  s = table.remove(F.pool)
+  if s then
+    F.strips[key] = s
+    return s
+  end
   s = CreateFrame("Frame", nil, UIParent)
   s.isForeverCDs = true
   s:SetSize(1, 1)
@@ -276,8 +283,8 @@ local function memberEntries(guid, now)
   local m = ns.roster[guid]
   local out = {}
   for _, spell in ipairs(ns.UI.SortedSpells("party")) do
-    if m.class == spell.class and (not spell.minLevel or not m.level or m.level >= spell.minLevel)
-      and T.TalentOK(guid, spell) then
+    -- Same test as the window, so a member's own "I don't have it" hides the icon too.
+    if T.CanCast(guid, spell) then
       local state, rem, rec, unavailable = T.GetState(guid, spell.key, now)
       out[#out + 1] = { spell = spell, entry = {
         guid = guid, name = m.name, fullName = m.fullName, class = m.class,
@@ -323,7 +330,17 @@ function F.Update()
       end
     end
   end
-  for key, s in pairs(F.strips) do if not used[key] then s:Hide() end end
+  for key, s in pairs(F.strips) do
+    if not used[key] then
+      s:Hide()
+      -- Keyed by GUID: without this, every member ever grouped with keeps a strip.
+      if not ns.roster[key] then
+        s:ClearAllPoints()
+        F.strips[key] = nil
+        F.pool[#F.pool + 1] = s
+      end
+    end
+  end
 
   -- A different set of missing units starts the backoff over.
   table.sort(needScan)

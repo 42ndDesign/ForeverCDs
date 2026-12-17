@@ -211,6 +211,16 @@ end
 ---------------------------------------------------------------------------
 -- Receiving
 ---------------------------------------------------------------------------
+-- Forget members who left the group more than T.RETAIN ago.
+function S.Prune(now)
+  now = now or ns.Now()
+  local retain = ns.Tracker and ns.Tracker.RETAIN or 1800
+  for guid, p in pairs(S.peers) do
+    local left = ns.Tracker and ns.Tracker.leftAt[guid] or p.t or 0
+    if not ns.roster[guid] and now - left > retain then S.peers[guid] = nil end
+  end
+end
+
 -- What a member's own ForeverCDs says about a spell: true (has it), false
 -- (doesn't), nil (no report).
 function S.Known(guid, key)

@@ -59,6 +59,8 @@ function Spells.FillPresets(spells)
       for k, v in pairs(p) do
         if s[k] == nil and not CATALOG_SKIP[k] then s[k] = copy(v) end
       end
+      -- A preset's class is fixed: repairs one rewritten by "/fcds add <spell> <CLASS>" before v0.4.2.
+      if p.class then s.class = p.class end
       -- A spell added by hand before it became a preset keeps its IDs and gains the preset's.
       if type(s.ids) == "table" then
         for _, id in ipairs(p.ids) do

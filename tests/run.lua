@@ -1296,5 +1296,124 @@ test("a spell on in neither setup is not recorded", function()
   eq(ns.cds[DRU.guid] and ns.cds[DRU.guid].rebirth, nil)
 end)
 
+---------------------------------------------------------------------------
+-- v0.4.2 fixes
+---------------------------------------------------------------------------
+test("CanCast: a member who reports lacking a spell can't cast it (frame mode uses this)", function()
+  syncSetup()
+  enable("divineintervention")
+  local di = ns.db.spells.divineintervention
+  eq(T.CanCast(PAL.guid, di), true, "no report yet")
+  Sy.OnMessage("FCDS", "H|2|divineintervention=-", "PARTY", "Light")
+  eq(T.CanCast(PAL.guid, di), false, "their client says no")
+  eq(T.CanCast(DRU.guid, di), false, "wrong class")
+  eq(T.CanCast("Player-1-NOBODY", di), false, "not in the group")
+end)
+
+test("sync: a report for a spell not shown yet is kept", function()
+  syncSetup()
+  enable("layonhands", false)
+  eq(T.OnSync(PAL.guid, "layonhands", 600), true)
+  enable("layonhands")
+  local state, left = T.GetState(PAL.guid, "layonhands")
+  eq(state, "cooldown"); near(left, 600)
+  eq(T.OnSync(PAL.guid, "nosuchspell", 600), false, "unknown key")
+end)
+
+test("sync: a report longer than our cooldown is not cut short", function()
+  freshDB()
+  party({ player = ME, party1 = DRU })
+  eq(T.OnSync(DRU.guid, "innervate", 500), true)   -- our Innervate is 360 s
+  local state, left, rec = T.GetState(DRU.guid, "innervate")
+  eq(state, "cooldown"); near(left, 500); eq(rec.duration, 500)
+  T.OnSync(DRU.guid, "innervate", 100)
+  eq(ns.cds[DRU.guid].innervate.duration, 360, "a shorter report uses our length")
+end)
+
+test("presets: a rewritten class is repaired", function()
+  freshDB()
+  ns.db.spells.innervate.class = "MAGE"
+  Spells.FillPresets(ns.db.spells)
+  eq(ns.db.spells.innervate.class, "DRUID")
+end)
+
+test("after combat: unreadable buffs mean try again", function()
+  meterSetup()
+  auras.player = { SECRET }
+  eq(T.AfterCombat(clock), false)
+  auras.player = nil
+  eq(T.AfterCombat(clock), true)
+end)
+
+test("after combat: the encounter restriction counts too", function()
+  local oldEnum, oldRA = Enum.AddOnRestrictionType, C_RestrictedActions
+  Enum.AddOnRestrictionType = { Combat = 0, Encounter = 1 }
+  local state = { [0] = 0, [1] = 1 }
+  C_RestrictedActions = { GetAddOnRestrictionState = function(t) return state[t] end }
+  eq(T.Restricted(), true, "encounter")
+  state[1] = 0
+  eq(T.Restricted(), false)
+  Enum.AddOnRestrictionType, C_RestrictedActions = oldEnum, oldRA
+end)
+
+test("after combat: waits past 20 s, one wait at a time, gives up eventually", function()
+  meterSetup()
+  local queue = {}
+  rawset(_G, "C_Timer", { After = function(d, fn) queue[#queue + 1] = { d, fn } end })
+  local function run()
+    local q = table.remove(queue, 1)
+    if not q then return false end
+    clock = clock + q[1]; q[2](); return true
+  end
+  meter.spells[2] = { [PAL.guid] = { { 10310, 4000 } } }
+  restricted = 1
+  T.OnCombatEnd()
+  for _ = 1, 40 do run() end
+  eq(ns.cds[PAL.guid], nil, "still restricted")
+  eq(#queue, 1, "still waiting after 40 checks")
+  T.OnCombatEnd()          -- a second fight ends: the first wait stops
+  restricted = 0
+  run(); run()
+  eq(#queue, 0)
+  eq(T.GetState(PAL.guid, "layonhands"), "cooldown")
+  -- Never readable: stops after AFTER_GIVE_UP.
+  restricted = 1
+  T.OnCombatEnd()
+  local n = 0
+  while run() do n = n + 1; if n > 1000 then error("never gave up") end end
+  restricted = 0
+  rawset(_G, "C_Timer", nil)
+end)
+
+test("prune: old bookkeeping goes, current stays", function()
+  syncSetup()
+  T.recent["a"] = clock - 5
+  T.recent["b"] = clock
+  T.pendingCast["a"] = { t = clock - 60 }
+  T.pendingCast["b"] = { t = clock }
+  Sy.OnMessage("FCDS", "H|2|layonhands=0", "PARTY", "Light")
+  party({ player = ME, party1 = DRU })    -- the paladin leaves
+  eq(Sy.peers[PAL.guid] ~= nil, true, "kept while recent")
+  clock = clock + T.RETAIN + 1
+  T.Prune()
+  eq(T.recent["a"], nil); eq(T.recent["b"], nil)
+  eq(T.pendingCast["a"], nil)
+  eq(Sy.peers[PAL.guid], nil, "left long ago")
+  T.recent["c"] = clock; T.pendingCast["c"] = { t = clock }
+  T.Prune()
+  eq(T.recent["c"], clock); eq(T.pendingCast["c"] ~= nil, true)
+end)
+
+test("meter: totals from older sessions are dropped", function()
+  meterSetup()
+  meter.spells[2] = { [PAL.guid] = { { 10310, 4000 } } }
+  T.ScanMeter(clock)
+  eq(next(T.meterSeen) ~= nil, true)
+  meter.sessions = { { sessionID = 7 }, { sessionID = 8 } }
+  meter.spells = {}
+  T.ScanMeter(clock)
+  eq(next(T.meterSeen), nil)
+end)
+
 print(("%d passed, %d failed"):format(passed, failed))
 if failed > 0 then os.exit(1) end
