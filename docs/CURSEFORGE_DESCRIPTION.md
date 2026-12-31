@@ -30,7 +30,7 @@ Forever hides other players' spells from addons during combat, and that's when b
 
 ## Two ways to show it
 
-- **Cooldown window.** A movable list, ready first, then by time left. Bars or icons only, growing up or down, with adjustable scale, row width and row height. You choose whether it shows solo, in a party, in a raid, and whether it includes you.
+- **Cooldown window.** A movable list, ready first, then by time left. Bars or icons only, growing up or down, with adjustable scale, row width and row height. You choose whether it shows solo, in a party, in a raid, and whether it includes you. It can also stay hidden in battlegrounds.
 - **Party frames.** Small icons on each party member's unit frame, with timer text. Works with Blizzard frames, ForeverUnitFrames, ElvUI, Shadowed UF, Cell and Grid2, and finds most other unit-frame addons on its own. The options panel lists the frame it found for each member. A member without a frame shows in the window instead. Raids always use the window.
 - **Party and raid setups.** Each character has a profile with one setup for parties and one for raids: which spells show, in what order, and where the window sits and how it looks. Frame mode belongs to the party setup. Keep raids to the big cooldowns and show more in a 5-man. All spells are in one list: drag the ones you care about to the top, whatever their class.
 

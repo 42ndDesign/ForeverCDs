@@ -1,5 +1,9 @@
 # ForeverCDs
 
+## v0.4.3
+
+- **Hide in battlegrounds.** A new option on the Window tab hides the window, party-frame icons and alerts while you're in a battleground, so a 40-player Alterac Valley doesn't fill your screen. It is off by default and belongs to the profile, so it covers both setups. Arenas are not affected.
+
 ## v0.4.2
 
 - **Party frames respect a member's own report.** A player whose ForeverCDs says they don't have a spell (a shaman without Mana Tide, say) no longer gets an "assumed ready" icon on their party frame. The window already hid them.

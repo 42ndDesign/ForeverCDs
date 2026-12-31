@@ -924,6 +924,9 @@ local function buildWindow(p)
   end
   local selfCheck = Check(left, "Include yourself", function(v) set("self", v) end)
   selfCheck:SetPoint("TOPLEFT", chips[1], "BOTTOMLEFT", 0, -14)
+  local bgCheck = Check(left, "Hide in battlegrounds", function(v) set("hidebg", v) end)
+  bgCheck:SetPoint("TOPLEFT", selfCheck, "BOTTOMLEFT", 0, -8)
+  Tip(bgCheck, "Hides the window, frame icons and alerts in battlegrounds. Arenas are not affected. Applies to both setups in this profile.")
 
   -- Preview
   local pl = Text(p, 10, COL.muted); pl:SetText("PREVIEW")
@@ -963,6 +966,7 @@ local function buildWindow(p)
     scale:Set(L.scale or 1); width:Set(L.width or 180); height:Set(L.rowHeight or 20)
     for _, b in ipairs(chips) do b:SetKind(get(b.opt) and "selected" or "off") end
     selfCheck:Set(get("self"))
+    bgCheck:Set(get("hidebg"))
 
     local spell = Spells.Ordered(ns.db.spells, ns.Ctx(O.ctx))[1] or ns.db.spells.innervate
     local rh = math.max(12, math.min(28, L.rowHeight or 20))

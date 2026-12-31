@@ -20,6 +20,7 @@ Turn on Lua errors (`/console scriptErrors 1`) or use BugSack. Every test below 
 - Frame mode: `/fcds party frames`, then `/fcds test` solo: test icons attach to your player frame. In a party they attach to each frame. Try `/fcds anchor LEFT RIGHT 4 0` and `/fcds anchor BOTTOM TOP 0 2`.
 - With ForeverUnitFrames, Blizzard frames, and any other unit-frame addon: icons sit on the right frames and follow them when moved. If one isn't found, you get one chat notice and that member shows in the window instead.
 - Join a raid: the window takes over. Back to a party: frame mode returns.
+- Battlegrounds: tick **Hide in battlegrounds** on the Window tab and queue for one. Inside, the window, frame icons and alerts are gone; leave and they come back. Untick it mid-match and the window appears at once. An arena still shows everything.
 
 ## Profiles and setups
 
