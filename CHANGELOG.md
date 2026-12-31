@@ -1,6 +1,6 @@
 # ForeverCDs
 
-## Unreleased
+## v0.4.3
 
 - **Hide in battlegrounds.** A new option on the Window tab hides the window, party-frame icons and alerts while you're in a battleground, so a 40-player Alterac Valley doesn't fill your screen. It is off by default and belongs to the profile, so it covers both setups. Arenas are not affected.
 
