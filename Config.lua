@@ -72,6 +72,7 @@ ns.options = {
   { name = "solo",       scope = "profile", path = { "showSolo" },      kind = "bool",   label = "Show when solo", apply = applyFrames },
   { name = "partyshow",  scope = "ctx", ctx = "party", path = { "show" }, kind = "bool", label = "Show in a party", apply = applyFrames },
   { name = "raid",       scope = "ctx", ctx = "raid", path = { "show" },  kind = "bool", label = "Show in a raid", apply = applyFrames },
+  { name = "hidebg",     scope = "profile", path = { "hideBattlegrounds" }, kind = "bool", label = "Hide in battlegrounds", apply = applyFrames },
   { name = "self",       scope = "ctx", path = { "self" },              kind = "bool",   label = "Include yourself", apply = applyFrames },
   { name = "partymode",  scope = "ctx", ctx = "party", path = { "mode" }, kind = "choice", choices = { "window", "frames" }, label = "Party display (raids always use the window)", apply = applyFrames },
   { name = "point",      scope = "ctx", ctx = "party", path = { "frames", "point" },   kind = "choice", choices = POINT_LIST, label = "Strip anchor point", apply = applyFrames },

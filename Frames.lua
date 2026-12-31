@@ -57,7 +57,7 @@ F.POINTS = POINTS
 function F.Active()
   if not ns.db then return false end
   local setup = ns.Ctx("party")
-  if setup.mode ~= "frames" then return false end
+  if setup.mode ~= "frames" or ns.UI.HiddenHere() then return false end
   local ctx = ns.UI.Context()
   if ctx == "raid" then return false end
   if ctx == "solo" then return ns.UI.test end

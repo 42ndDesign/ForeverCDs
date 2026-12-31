@@ -27,7 +27,7 @@ read_globals = {
   "GetSpellBaseCooldown", "GetSpellInfo", "GetSpellTexture", "GetTalentInfo",
   "GetTalentTabInfo", "GetTime", "InCombatLockdown", "InspectFrame",
   "InterfaceOptions_AddCategory", "InterfaceOptionsFrame_OpenToCategory",
-  "IsInGroup", "IsInRaid", "IsPlayerSpell", "IsShiftKeyDown", "IsSpellKnown",
+  "IsInGroup", "IsInInstance", "IsInRaid", "IsPlayerSpell", "IsShiftKeyDown", "IsSpellKnown",
   "LE_PARTY_CATEGORY_HOME", "LE_PARTY_CATEGORY_INSTANCE", "NotifyInspect",
   "PlaySound", "RAID_CLASS_COLORS", "Settings", "SOUNDKIT", "STANDARD_TEXT_FONT", "StaticPopup_Show",
   "UIParent", "UnitAffectingCombat", "UnitClass", "UnitGUID", "UnitIsConnected",

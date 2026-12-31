@@ -29,6 +29,7 @@ end
 function P.NewProfile()
   return {
     showSolo = false,
+    hideBattlegrounds = false,
     alerts = { ready = false, readySound = true, cast = false, players = {} },
     party = P.NewSetup(),
     raid = P.NewSetup(),

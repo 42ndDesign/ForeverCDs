@@ -323,8 +323,16 @@ local function styleRow(r, e, spell, width)
   r:Show()
 end
 
+-- In a battleground (not an arena) with "Hide in battlegrounds" on?
+function UI.HiddenHere()
+  if not ns.Profile().hideBattlegrounds then return false end
+  local _, kind = ns.safe(IsInInstance)
+  return ns.plain(kind, "string") == "pvp"
+end
+
 -- Should the window be visible at all in this context?
 function UI.ContextShown()
+  if UI.HiddenHere() then return false end
   local ctx = UI.Context()
   if ctx == "solo" then return ns.Profile().showSolo and true or false end
   return ns.Ctx(ctx).show and true or false
@@ -404,8 +412,10 @@ local function alertAllowed(name)
   return players[(name or ""):lower()] and true or false
 end
 
--- Alerts follow the real group type: its setup's spells, and "Show when solo".
+-- Alerts follow the real group type: its setup's spells, "Show when solo" and
+-- "Hide in battlegrounds".
 local function alertsOn()
+  if UI.HiddenHere() then return false end
   return UI.Context() ~= "solo" or ns.Profile().showSolo == true
 end
 
